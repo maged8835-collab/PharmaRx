@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Activity, Clock, Droplets, Gauge, Printer, X } from 'lucide-react';
 import type { PatientInfo } from '../types/pharmacy';
 import { calculateSyringePumpRate, type PumpRateUnit } from '../utils/clinicalSafety';
@@ -6,6 +6,7 @@ import { calculateSyringePumpRate, type PumpRateUnit } from '../utils/clinicalSa
 interface InfusionPumpModalProps {
   isOpen: boolean;
   patient: PatientInfo;
+  initialDrugName?: string | null;
   onClose: () => void;
 }
 
@@ -116,6 +117,7 @@ const ICU_PUMP_PRESETS: PumpPreset[] = [
 export function InfusionPumpModal({
   isOpen,
   patient,
+  initialDrugName,
   onClose,
 }: InfusionPumpModalProps) {
   const [selectedPresetId, setSelectedPresetId] = useState<string>('norepi');
@@ -125,6 +127,26 @@ export function InfusionPumpModal({
   const [syringeTotalMl, setSyringeTotalMl] = useState<number>(50);
   const [desiredRate, setDesiredRate] = useState<number>(0.1);
   const [rateUnit, setRateUnit] = useState<PumpRateUnit>('mcg/kg/min');
+
+  useEffect(() => {
+    if (!isOpen || !initialDrugName) return;
+    const q = initialDrugName.toLowerCase();
+    const matched = ICU_PUMP_PRESETS.find(
+      (p) => p.name.toLowerCase().includes(q) || q.includes(p.name.toLowerCase().split(' ')[0])
+    );
+    if (matched) {
+      setSelectedPresetId(matched.id);
+      setDrugName(matched.name);
+      setDrugAmount(matched.amount);
+      setAmountUnit(matched.amountUnit);
+      setSyringeTotalMl(matched.totalMl);
+      setDesiredRate(matched.defaultRate);
+      setRateUnit(matched.rateUnit);
+    } else {
+      setSelectedPresetId('custom');
+      setDrugName(initialDrugName);
+    }
+  }, [isOpen, initialDrugName]);
 
   const activePreset = ICU_PUMP_PRESETS.find((p) => p.id === selectedPresetId);
 

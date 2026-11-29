@@ -6,6 +6,7 @@ import {
   Check,
   Clock,
   FileSpreadsheet,
+  Gauge,
   Plus,
   Printer,
   Search,
@@ -42,6 +43,7 @@ interface PatientRegimenSheetProps {
   onGoToAutoFill: () => void;
   onExportCsv: () => void;
   onGoToLabels: () => void;
+  onOpenPumpForDrug?: (drugName: string) => void;
   onQuickAddDrug: (drug: AutoFilledDrug) => void;
   onToggleSlotPrepared: (regimenId: string, slotIndex: number) => void;
   onUpdateItem: (
@@ -62,6 +64,7 @@ export function PatientRegimenSheet({
   onGoToAutoFill,
   onExportCsv,
   onGoToLabels,
+  onOpenPumpForDrug,
   onQuickAddDrug,
   onToggleSlotPrepared,
   onUpdateItem,
@@ -355,6 +358,19 @@ export function PatientRegimenSheet({
                       <Beaker className="w-3.5 h-3.5" />
                       <span>{isAr ? 'السحب' : 'Draw'}</span>
                     </button>
+
+                    {onOpenPumpForDrug &&
+                      item.route.toLowerCase().includes('infusion') && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenPumpForDrug(item.genericName)}
+                          className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1 cursor-pointer transition-colors"
+                          title={isAr ? 'فتح حاسبة مضخة المحقنة لهذا الدواء' : 'Open Syringe Pump Calculator'}
+                        >
+                          <Gauge className="w-3.5 h-3.5 text-sky-400" />
+                          <span>Pump</span>
+                        </button>
+                      )}
 
                     {!isReadOnly && (
                       <button

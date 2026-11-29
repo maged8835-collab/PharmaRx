@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Layers, Printer } from 'lucide-react';
 import {
   APPROVED_WARDS,
@@ -15,6 +15,7 @@ interface ThermalLabelsViewProps {
   stickers: ThermalSticker[];
   sharedPatients: SavedPatientRecord[];
   formulary: FormularyDrug[];
+  hasActivePatient?: boolean;
   stickerSize: StickerSize;
   lang: UILang;
   onStickerSizeChange: (sz: StickerSize) => void;
@@ -27,15 +28,24 @@ export function ThermalLabelsView({
   stickers,
   sharedPatients,
   formulary,
+  hasActivePatient = true,
   stickerSize,
   lang,
   onStickerSizeChange,
   onGoToAutoFill,
 }: ThermalLabelsViewProps) {
   const isAr = lang === 'ar';
-  const [printScope, setPrintScope] = useState<PrintScope>('current');
+  const [printScope, setPrintScope] = useState<PrintScope>(
+    hasActivePatient ? 'current' : 'all'
+  );
   const [selectedWard, setSelectedWard] = useState<string>('PICU');
   const [singlePrintId, setSinglePrintId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasActivePatient && printScope === 'current') {
+      setPrintScope('all');
+    }
+  }, [hasActivePatient, printScope]);
 
   const stickerDimensionStyle = useMemo(() => {
     if (stickerSize === '50x30') return { width: '50mm', minHeight: '30mm' };
@@ -112,9 +122,11 @@ export function ThermalLabelsView({
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
               {(
                 [
-                  { id: 'current', label: isAr ? 'المريض الحالي' : 'Current Patient' },
-                  { id: 'ward', label: isAr ? 'قسم محدد' : 'By Ward' },
-                  { id: 'all', label: isAr ? 'جميع المرضى' : 'All Patients' },
+                  ...(hasActivePatient
+                    ? [{ id: 'current' as PrintScope, label: isAr ? 'المريض الحالي' : 'Current Patient' }]
+                    : []),
+                  { id: 'ward' as PrintScope, label: isAr ? 'قسم محدد' : 'By Ward' },
+                  { id: 'all' as PrintScope, label: isAr ? 'جميع المرضى' : 'All Patients' },
                 ] as Array<{ id: PrintScope; label: string }>
               ).map((sc) => (
                 <button

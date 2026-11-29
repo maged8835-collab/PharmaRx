@@ -152,6 +152,7 @@ export default function App() {
 
   const [patient, setPatient] = useState<PatientInfo>(() => createEmptyPatient());
   const [patientRegimen, setPatientRegimen] = useState<RegimenItem[]>([]);
+  const [pumpInitialDrugName, setPumpInitialDrugName] = useState<string | null>(null);
   const autoSaveReadyRef = useRef(false);
 
   useEffect(() => {
@@ -803,7 +804,10 @@ export default function App() {
           lang={lang}
           onChange={setPatient}
           onBackToPatients={handleBackToPatients}
-          onOpenPumpCalc={() => setIsPumpModalOpen(true)}
+          onOpenPumpCalc={() => {
+            setPumpInitialDrugName(null);
+            setIsPumpModalOpen(true);
+          }}
           onSaveToCloud={handleSaveToCloud}
         />
       )}
@@ -933,6 +937,10 @@ export default function App() {
                 onGoToAutoFill={() => setActiveTab('autofill')}
                 onExportCsv={handleExportPatientExcel}
                 onGoToLabels={() => setActiveTab('labels')}
+                onOpenPumpForDrug={(drugName) => {
+                  setPumpInitialDrugName(drugName);
+                  setIsPumpModalOpen(true);
+                }}
                 onQuickAddDrug={handleAddDrugToPatientSheet}
                 onToggleSlotPrepared={handleToggleSlotPrepared}
                 onUpdateItem={handleUpdateRegimenItem}
@@ -940,15 +948,16 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'labels' && activePatientId && (
+            {activeTab === 'labels' && (
               <ThermalLabelsView
                 stickers={allThermalStickers}
                 sharedPatients={sharedPatients}
                 formulary={formulary}
+                hasActivePatient={Boolean(activePatientId)}
                 stickerSize={stickerSize}
                 lang={lang}
                 onStickerSizeChange={setStickerSize}
-                onGoToAutoFill={() => setActiveTab('autofill')}
+                onGoToAutoFill={() => setActiveTab(activePatientId ? 'autofill' : 'patients')}
               />
             )}
 
@@ -997,7 +1006,11 @@ export default function App() {
         <InfusionPumpModal
           isOpen={isPumpModalOpen}
           patient={patient}
-          onClose={() => setIsPumpModalOpen(false)}
+          initialDrugName={pumpInitialDrugName}
+          onClose={() => {
+            setIsPumpModalOpen(false);
+            setPumpInitialDrugName(null);
+          }}
         />
       </Suspense>
     </div>

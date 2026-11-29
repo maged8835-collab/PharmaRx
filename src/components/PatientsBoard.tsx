@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   FileSpreadsheet,
+  LayoutGrid,
+  List,
   Lock,
   LockOpen,
   Pill,
@@ -67,6 +69,7 @@ export function PatientsBoard({
   const isAr = lang === 'ar';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWard, setSelectedWard] = useState('All');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [pendingDeletePatient, setPendingDeletePatient] = useState<SavedPatientRecord | null>(
@@ -85,6 +88,15 @@ export function PatientsBoard({
     baseDate: new Date().toISOString().slice(0, 10),
     defaultStartTime: '12:00',
   });
+
+  const wardCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: patients.length };
+    for (const p of patients) {
+      const w = (p.ward || 'General').trim() || 'General';
+      counts[w] = (counts[w] || 0) + 1;
+    }
+    return counts;
+  }, [patients]);
 
   const wards = useMemo(() => {
     const set = new Set(
@@ -221,20 +233,56 @@ export function PatientsBoard({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {wards.map((ward) => (
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {wards.map((ward) => (
+                <button
+                  key={ward}
+                  onClick={() => setSelectedWard(ward)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                    selectedWard === ward
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <span>{ward}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                      selectedWard === ward
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-200/80 text-slate-600'
+                    }`}
+                  >
+                    {wardCounts[ward] ?? 0}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
               <button
-                key={ward}
-                onClick={() => setSelectedWard(ward)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  selectedWard === ward
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                onClick={() => setViewMode('cards')}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'cards'
+                    ? 'bg-white text-sky-700 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
+                title={isAr ? 'عرض البطاقات' : 'Cards View'}
               >
-                {ward}
+                <LayoutGrid className="w-3.5 h-3.5" />
               </button>
-            ))}
+              <button
+                onClick={() => setViewMode('table')}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white text-sky-700 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+                title={isAr ? 'عرض الجدول المدمج' : 'Compact Table View'}
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -256,6 +304,82 @@ export function PatientsBoard({
             <Plus className="w-4 h-4" />
             <span>إضافة مريض جديد</span>
           </button>
+        </div>
+      ) : viewMode === 'table' ? (
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 uppercase">
+                  <th className="py-3 px-4">{isAr ? 'المريض' : 'Patient'}</th>
+                  <th className="py-3 px-3">MRN</th>
+                  <th className="py-3 px-3">{isAr ? 'القسم' : 'Ward'}</th>
+                  <th className="py-3 px-3">{isAr ? 'الوزن' : 'Weight'}</th>
+                  <th className="py-3 px-3">{isAr ? 'العلاجات' : 'Meds'}</th>
+                  <th className="py-3 px-3">{isAr ? 'الحالة' : 'Status'}</th>
+                  <th className="py-3 px-4 text-right">{isAr ? 'إجراء' : 'Action'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredPatients.map((rec) => {
+                  const lockedByOther = isActivelyLockedByOther(rec, currentUserId);
+                  const medCount = rec.regimen?.length || 0;
+                  return (
+                    <tr key={rec.id} className="hover:bg-sky-50/30 transition-colors">
+                      <td className="py-3 px-4 font-extrabold text-slate-900" dir="auto">
+                        {rec.patient_name}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-slate-600">
+                        {rec.mrn || '—'}
+                      </td>
+                      <td className="py-3 px-3">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">
+                          {rec.ward || 'General'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-mono font-black text-sky-700">
+                        {rec.weight_kg} kg
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-slate-700">
+                        {medCount}
+                      </td>
+                      <td className="py-3 px-3">
+                        {lockedByOther ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px]">
+                            <Lock className="w-3 h-3" />
+                            {rec.locked_by_name}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">
+                            {isAr ? 'متاح' : 'Available'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => onOpenPatient(rec)}
+                            className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer"
+                          >
+                            {lockedByOther ? (isAr ? 'عرض' : 'View') : (isAr ? 'فتح' : 'Open')}
+                          </button>
+                          {(isAdmin || rec.user_id === currentUserId) && !lockedByOther && (
+                            <button
+                              onClick={() => setPendingDeletePatient(rec)}
+                              className="p-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/70 cursor-pointer"
+                              title={isAr ? 'حذف' : 'Delete'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

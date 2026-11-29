@@ -48,7 +48,7 @@ export function HeaderNav({
 }: HeaderNavProps) {
   const isAr = lang === 'ar';
 
-  const tabs: Array<{
+  const workflowTabs: Array<{
     id: ActiveTab;
     label: string;
     icon: typeof Sparkles;
@@ -69,14 +69,22 @@ export function HeaderNav({
             icon: Sparkles,
             count: autoFilledCount,
           },
-          {
-            id: 'labels' as ActiveTab,
-            label: isAr ? 'الملصقات' : 'Labels',
-            icon: Printer,
-            count: stickersCount,
-          },
         ]
       : []),
+    {
+      id: 'labels' as ActiveTab,
+      label: isAr ? 'مركز الملصقات' : 'Labels',
+      icon: Printer,
+      count: hasActivePatient ? stickersCount : undefined,
+    },
+  ];
+
+  const systemTabs: Array<{
+    id: ActiveTab;
+    label: string;
+    icon: typeof Sparkles;
+    count?: number;
+  }> = [
     { id: 'config', label: isAr ? 'المعايير' : 'Standards', icon: Database },
     { id: 'references', label: isAr ? 'المراجع' : 'References', icon: BookOpen },
     ...(session.role === 'Admin'
@@ -112,7 +120,7 @@ export function HeaderNav({
         </div>
 
         <nav className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70 overflow-x-auto max-w-full">
-          {tabs.map((tab) => {
+          {workflowTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -142,6 +150,31 @@ export function HeaderNav({
                     {tab.count}
                   </span>
                 )}
+              </button>
+            );
+          })}
+
+          <div className="w-px h-5 bg-slate-300/70 mx-0.5 shrink-0" />
+
+          {systemTabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onTabChange(tab.id)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-white/50'
+                }`}
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 ${
+                    isActive ? 'text-sky-600' : 'text-slate-400'
+                  }`}
+                />
+                <span>{tab.label}</span>
               </button>
             );
           })}
