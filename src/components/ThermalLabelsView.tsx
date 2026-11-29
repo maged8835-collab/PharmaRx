@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { Layers, Printer } from 'lucide-react';
-import type { StickerSize, ThermalSticker } from '../types/pharmacy';
+import type { StickerSize, ThermalSticker, UILang } from '../types/pharmacy';
 
 interface ThermalLabelsViewProps {
   stickers: ThermalSticker[];
   stickerSize: StickerSize;
+  lang: UILang;
   onStickerSizeChange: (sz: StickerSize) => void;
   onGoToAutoFill: () => void;
 }
@@ -12,9 +13,11 @@ interface ThermalLabelsViewProps {
 export function ThermalLabelsView({
   stickers,
   stickerSize,
+  lang,
   onStickerSizeChange,
   onGoToAutoFill,
 }: ThermalLabelsViewProps) {
+  const isAr = lang === 'ar';
   const stickerDimensionStyle = useMemo(() => {
     if (stickerSize === '50x30') return { width: '50mm', minHeight: '30mm' };
     if (stickerSize === '70x40') return { width: '70mm', minHeight: '40mm' };
@@ -27,10 +30,16 @@ export function ThermalLabelsView({
         <div>
           <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
             <Printer className="w-5 h-5 text-sky-700" />
-            <span>Thermal Sticker Batch Print Studio ({stickers.length} Labels)</span>
+            <span>
+              {isAr
+                ? `استوديو طباعة الملصقات الحرارية (${stickers.length})`
+                : `Thermal Sticker Batch Print Studio (${stickers.length} Labels)`}
+            </span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5" dir="rtl">
-            مطابق لتصميم ملصقات الصيدلية الحرارية — اختر مقاس الرول واطبع جميع جرعات الـ 24 ساعة بضغطة واحدة
+          <p className="text-xs text-slate-500 mt-0.5">
+            {isAr
+              ? 'اختر مقاس الرول واطبع جميع جرعات الـ 24 ساعة بضغطة واحدة (بالمادة الفعالة فقط)'
+              : 'Select label roll size and batch-print all 24h doses (Active Ingredient only)'}
           </p>
         </div>
 
@@ -58,10 +67,12 @@ export function ThermalLabelsView({
           <button
             onClick={() => window.print()}
             disabled={stickers.length === 0}
-            className="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white shadow-sm flex items-center gap-2"
+            className="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white shadow-sm flex items-center gap-2 cursor-pointer"
           >
             <Printer className="w-4 h-4 text-sky-400" />
-            <span>Print All Labels ({stickers.length})</span>
+            <span>
+              {isAr ? `طباعة الكل (${stickers.length})` : `Print All Labels (${stickers.length})`}
+            </span>
           </button>
         </div>
       </div>

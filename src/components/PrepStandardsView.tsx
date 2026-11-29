@@ -1,11 +1,12 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Download, Edit3, Globe, Loader2, Plus, Search, Upload } from 'lucide-react';
-import type { DoseUnit, FormularyDrug, FrequencyKey, NewDrugFormState } from '../types/pharmacy';
+import type { DoseUnit, FormularyDrug, FrequencyKey, NewDrugFormState, UILang } from '../types/pharmacy';
 import { FREQUENCY_CONFIG, VALID_DOSE_UNITS } from '../utils/calculations';
 import { searchRxNormIngredients, type RxNormIngredientMatch } from '../utils/rxnorm';
 
 interface PrepStandardsViewProps {
   formulary: FormularyDrug[];
+  lang: UILang;
   newDrugForm: NewDrugFormState;
   onNewDrugFormChange: (form: NewDrugFormState) => void;
   onAddNewDrug: (e: FormEvent) => void;
@@ -24,6 +25,7 @@ interface PrepStandardsViewProps {
 
 export function PrepStandardsView({
   formulary,
+  lang,
   newDrugForm,
   onNewDrugFormChange,
   onAddNewDrug,
@@ -31,6 +33,7 @@ export function PrepStandardsView({
   onExportJson,
   onImportFile,
 }: PrepStandardsViewProps) {
+  const isAr = lang === 'ar';
   const [editingDrugId, setEditingDrugId] = useState<string | null>(null);
   const [editConcValue, setEditConcValue] = useState('');
   const [editDiluentValue, setEditDiluentValue] = useState('');
@@ -94,10 +97,14 @@ export function PrepStandardsView({
         <div className="border-b border-slate-100 pb-3">
           <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
             <Plus className="w-5 h-5 text-sky-600" />
-            <span>Add Active Ingredient or Bulk Import</span>
+            <span>
+              {isAr ? 'إضافة مادة فعالة أو استيراد جماعي' : 'Add Active Ingredient or Bulk Import'}
+            </span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5" dir="rtl">
-            ابحث في الأدوية الحالية أو RxNorm ثم أضف المادة الفعالة أو ارفع شيت Excel/CSV كامل
+          <p className="text-xs text-slate-500 mt-0.5">
+            {isAr
+              ? 'ابحث في الأدوية الحالية أو RxNorm ثم أضف المادة الفعالة أو ارفع شيت Excel/CSV كامل'
+              : 'Search existing formulary or RxNorm, or bulk import CSV/JSON'}
           </p>
         </div>
 
@@ -406,10 +413,14 @@ export function PrepStandardsView({
         <div className="border-b border-slate-100 pb-3 mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-extrabold text-slate-900">
-              Pharmacy Standard Final Concentrations ({filteredFormulary.length} Drugs)
+              {isAr
+                ? `التركيزات القياسية المعتمدة (${filteredFormulary.length})`
+                : `Pharmacy Standard Final Concentrations (${filteredFormulary.length} Drugs)`}
             </h2>
-            <p className="text-xs text-slate-500" dir="rtl">
-              اضغط على Edit لتعديل التركيز النهائي القياسي لأي مادة فعالة
+            <p className="text-xs text-slate-500">
+              {isAr
+                ? 'اضغط على Edit لتعديل التركيز النهائي القياسي لأي مادة فعالة'
+                : 'Click Edit to customize standard final concentration'}
             </p>
           </div>
 

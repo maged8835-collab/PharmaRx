@@ -65,7 +65,7 @@ export function PatientIntakeBar({
               className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <ArrowRight className="w-3.5 h-3.5" />
-              <span>كل المرضى</span>
+              <span>{isAr ? 'كل المرضى' : 'All Patients'}</span>
             </button>
 
             <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
@@ -73,10 +73,12 @@ export function PatientIntakeBar({
             </div>
             <div>
               <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                Active Patient Workspace
+                {isAr ? 'ملف المريض النشط' : 'Active Patient Workspace'}
               </h2>
-              <p className="text-[11px] text-slate-400 font-medium" dir="rtl">
-                حساب لحظي لـ {formularyCount} دواء عند تعديل الوزن
+              <p className="text-[11px] text-slate-400 font-medium">
+                {isAr
+                  ? `حساب لحظي لـ ${formularyCount} دواء عند تعديل الوزن`
+                  : `Real-time calculation for ${formularyCount} medications`}
               </p>
             </div>
           </div>
@@ -124,25 +126,23 @@ export function PatientIntakeBar({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-3">
-            <label className="block text-[11px] font-bold text-slate-500 mb-1 flex justify-between">
-              <span>Patient Name</span>
-              <span dir="rtl">اسم المريض</span>
+            <label className="block text-[11px] font-bold text-slate-500 mb-1">
+              {isAr ? 'اسم المريض' : 'Patient Name'}
             </label>
             <input
               type="text"
-              dir="rtl"
+              dir="auto"
               disabled={isReadOnly}
               value={patient.fullName}
               onChange={(e) => onChange({ ...patient, fullName: e.target.value })}
-              placeholder="اسم المريض..."
+              placeholder={isAr ? 'اسم المريض...' : 'Full name...'}
               className="w-full px-3.5 py-2.5 text-sm font-bold bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-sky-500/25 focus:border-sky-500 outline-none transition-all disabled:opacity-60"
             />
           </div>
 
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-500 mb-1 flex justify-between">
-              <span>MRN / ID</span>
-              <span dir="rtl">رقم الملف</span>
+            <label className="block text-[11px] font-bold text-slate-500 mb-1">
+              {isAr ? 'رقم الملف (MRN)' : 'MRN / ID'}
             </label>
             <input
               type="text"
@@ -155,24 +155,22 @@ export function PatientIntakeBar({
           </div>
 
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-500 mb-1 flex justify-between">
-              <span>Ward</span>
-              <span dir="rtl">القسم</span>
+            <label className="block text-[11px] font-bold text-slate-500 mb-1">
+              {isAr ? 'القسم (Ward)' : 'Ward / Unit'}
             </label>
             <input
               type="text"
               disabled={isReadOnly}
               value={patient.ward}
               onChange={(e) => onChange({ ...patient, ward: e.target.value })}
-              placeholder="PICU / قسطرة"
+              placeholder="PICU / WARD"
               className="w-full px-3 py-2.5 text-sm font-bold bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-sky-500/25 focus:border-sky-500 outline-none transition-all disabled:opacity-60"
             />
           </div>
 
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-extrabold text-sky-700 mb-1 flex justify-between">
-              <span>WEIGHT*</span>
-              <span dir="rtl">الوزن (كجم)</span>
+            <label className="block text-[11px] font-extrabold text-sky-700 mb-1">
+              {isAr ? 'الوزن (kg)*' : 'WEIGHT (kg)*'}
             </label>
             <div className="relative">
               <input
@@ -194,7 +192,7 @@ export function PatientIntakeBar({
           <div className="lg:col-span-3 grid grid-cols-2 gap-2">
             <div>
               <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                Date
+                {isAr ? 'التاريخ' : 'Date'}
               </label>
               <input
                 type="date"
@@ -206,7 +204,7 @@ export function PatientIntakeBar({
             </div>
             <div>
               <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                1st Dose
+                {isAr ? 'أول جرعة' : '1st Dose'}
               </label>
               <input
                 type="time"
@@ -223,7 +221,7 @@ export function PatientIntakeBar({
 
         <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs">
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-xl">
-            <span className="font-bold text-slate-500">Age:</span>
+            <span className="font-bold text-slate-500">{isAr ? 'العمر:' : 'Age:'}</span>
             <input
               type="number"
               min="0"
@@ -242,9 +240,9 @@ export function PatientIntakeBar({
               }
               className="bg-transparent font-bold text-slate-700 outline-none cursor-pointer disabled:opacity-60"
             >
-              <option value="days">Days</option>
-              <option value="months">Months</option>
-              <option value="years">Years</option>
+              <option value="days">{isAr ? 'يوم' : 'Days'}</option>
+              <option value="months">{isAr ? 'شهر' : 'Months'}</option>
+              <option value="years">{isAr ? 'سنة' : 'Years'}</option>
             </select>
           </div>
 
@@ -273,7 +271,7 @@ export function PatientIntakeBar({
               }
               className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
             />
-            <span>Renal Impairment (قصور كلوي)</span>
+            <span>{isAr ? 'قصور كلوي (Renal)' : 'Renal Impairment'}</span>
           </label>
         </div>
       </div>

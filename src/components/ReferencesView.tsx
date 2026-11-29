@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { BookOpen, CheckCircle2, ExternalLink, FileCheck2, ShieldAlert } from 'lucide-react';
-import type { FormularyDrug } from '../types/pharmacy';
+import type { FormularyDrug, UILang } from '../types/pharmacy';
 
 interface ReferencesViewProps {
   formulary: FormularyDrug[];
+  lang: UILang;
 }
 
 interface ClinicalReferenceItem {
@@ -81,7 +82,8 @@ const CORE_REFERENCES: ClinicalReferenceItem[] = [
   },
 ];
 
-export function ReferencesView({ formulary }: ReferencesViewProps) {
+export function ReferencesView({ formulary, lang }: ReferencesViewProps) {
+  const isAr = lang === 'ar';
   const referenceStats = useMemo(() => {
     const counts = new Map<string, number>();
     for (const d of formulary) {
@@ -101,10 +103,12 @@ export function ReferencesView({ formulary }: ReferencesViewProps) {
           </div>
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">
-              Clinical References &amp; Evidence Base
+              {isAr ? 'المراجع العلمية والأدلة السريرية' : 'Clinical References & Evidence Base'}
             </h2>
-            <p className="text-xs text-slate-500" dir="rtl">
-              المراجع العلمية والطبية المعتمدة التي بُنيت عليها حسابات المنصة وبروتوكولات التحضير الوريدي
+            <p className="text-xs text-slate-500">
+              {isAr
+                ? 'المراجع العلمية والطبية المعتمدة التي بُنيت عليها حسابات المنصة وبروتوكولات التحضير الوريدي'
+                : 'Evidence-based pediatric references powering dosing & IV preparation protocols'}
             </p>
           </div>
         </div>

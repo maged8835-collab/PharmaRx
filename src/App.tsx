@@ -684,7 +684,10 @@ export default function App() {
     (activeTab === 'regimen' || activeTab === 'autofill' || activeTab === 'labels');
 
   return (
-    <div className="min-h-screen bg-[#F6F9FC] text-slate-900 font-sans pb-12">
+    <div
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      className="min-h-screen bg-[#F6F9FC] text-slate-900 font-sans pb-12"
+    >
       <HeaderNav
         formularyCount={formulary.length}
         autoFilledCount={autoFilledDrugs.length}
@@ -857,6 +860,7 @@ export default function App() {
               <ThermalLabelsView
                 stickers={allThermalStickers}
                 stickerSize={stickerSize}
+                lang={lang}
                 onStickerSizeChange={setStickerSize}
                 onGoToAutoFill={() => setActiveTab('autofill')}
               />
@@ -865,6 +869,7 @@ export default function App() {
             {activeTab === 'config' && (
               <PrepStandardsView
                 formulary={formulary}
+                lang={lang}
                 newDrugForm={newDrugForm}
                 onNewDrugFormChange={setNewDrugForm}
                 onAddNewDrug={handleAddNewFormularyDrug}
@@ -875,7 +880,7 @@ export default function App() {
             )}
 
             {activeTab === 'references' && (
-              <ReferencesView formulary={formulary} />
+              <ReferencesView formulary={formulary} lang={lang} />
             )}
 
             {activeTab === 'admin' && session.role === 'Admin' && (
@@ -895,6 +900,7 @@ export default function App() {
           isOpen={isQuickAddModalOpen}
           weightKg={patient.weightKg}
           formulary={formulary}
+          lang={lang}
           newDrugForm={newDrugForm}
           onChange={setNewDrugForm}
           onClose={() => setIsQuickAddModalOpen(false)}

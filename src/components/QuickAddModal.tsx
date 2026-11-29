@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Globe, Loader2, Search, X } from 'lucide-react';
-import type { DoseUnit, FormularyDrug, FrequencyKey, NewDrugFormState } from '../types/pharmacy';
+import type { DoseUnit, FormularyDrug, FrequencyKey, NewDrugFormState, UILang } from '../types/pharmacy';
 import { FREQUENCY_CONFIG, VALID_DOSE_UNITS } from '../utils/calculations';
 import { searchRxNormIngredients, type RxNormIngredientMatch } from '../utils/rxnorm';
 
@@ -8,6 +8,7 @@ interface QuickAddModalProps {
   isOpen: boolean;
   weightKg: number | string;
   formulary: FormularyDrug[];
+  lang: UILang;
   newDrugForm: NewDrugFormState;
   onChange: (form: NewDrugFormState) => void;
   onClose: () => void;
@@ -18,11 +19,13 @@ export function QuickAddModal({
   isOpen,
   weightKg,
   formulary,
+  lang,
   newDrugForm,
   onChange,
   onClose,
   onSubmit,
 }: QuickAddModalProps) {
+  const isAr = lang === 'ar';
   const [rxQuery, setRxQuery] = useState('');
   const [rxResults, setRxResults] = useState<RxNormIngredientMatch[]>([]);
   const [isSearchingRx, setIsSearchingRx] = useState(false);
@@ -51,10 +54,12 @@ export function QuickAddModal({
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h3 className="text-base font-extrabold text-slate-900">
-              + Add Active Ingredient to Formulary
+              {isAr ? '+ إضافة مادة فعالة جديدة' : '+ Add Active Ingredient to Formulary'}
             </h3>
-            <p className="text-xs text-slate-500" dir="rtl">
-              ابحث في الأدوية الموجودة أو RxNorm وأضف المادة الفعالة لوزن ({weightKg} كجم)
+            <p className="text-xs text-slate-500">
+              {isAr
+                ? `ابحث في الأدوية الموجودة أو RxNorm وأضف المادة الفعالة لوزن (${weightKg} كجم)`
+                : `Search existing formulary or RxNorm for weight (${weightKg} kg)`}
             </p>
           </div>
           <button

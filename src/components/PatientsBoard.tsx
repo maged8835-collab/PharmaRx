@@ -129,10 +129,12 @@ export function PatientsBoard({
             </div>
             <div>
               <h2 className="text-lg font-extrabold text-slate-900">
-                ملفات مرضى الوردية ({patients.length})
+                {isAr ? `ملفات مرضى الوردية (${patients.length})` : `Shift Patient Files (${patients.length})`}
               </h2>
-              <p className="text-xs text-slate-500" dir="rtl">
-                اختر أي مريض للدخول على علاجاته أو إضافة أوامر جديدة — الملفات مشتركة مع قفل تلقائي لمنع التضارب
+              <p className="text-xs text-slate-500">
+                {isAr
+                  ? 'اختر أي مريض للدخول على علاجاته أو إضافة أوامر جديدة — الملفات مشتركة مع قفل تلقائي لمنع التضارب'
+                  : 'Select a patient to review regimens or add orders — shared files with automatic edit lock'}
               </p>
             </div>
           </div>
@@ -144,7 +146,7 @@ export function PatientsBoard({
               className="px-3.5 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>تحديث</span>
+              <span>{isAr ? 'تحديث' : 'Refresh'}</span>
             </button>
 
             <button
@@ -153,7 +155,11 @@ export function PatientsBoard({
               className="px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-sm flex items-center gap-1.5 transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               <FileSpreadsheet className="w-4 h-4" />
-              <span>تصدير شيت الوردية ({filteredPatients.length})</span>
+              <span>
+                {isAr
+                  ? `تصدير شيت الوردية (${filteredPatients.length})`
+                  : `Export Shift Sheet (${filteredPatients.length})`}
+              </span>
             </button>
 
             <button
@@ -161,7 +167,7 @@ export function PatientsBoard({
               className="px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white shadow-sm flex items-center gap-1.5 transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               <UserPlus className="w-4 h-4 text-sky-400" />
-              <span>+ مريض جديد</span>
+              <span>{isAr ? '+ مريض جديد' : '+ New Patient'}</span>
             </button>
           </div>
         </div>
@@ -171,10 +177,14 @@ export function PatientsBoard({
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
-              dir="rtl"
+              dir={isAr ? 'rtl' : 'ltr'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث باسم المريض، رقم الملف (MRN)، أو القسم..."
+              placeholder={
+                isAr
+                  ? 'ابحث باسم المريض، رقم الملف (MRN)، أو القسم...'
+                  : 'Search by patient name, MRN, or ward...'
+              }
               className="w-full pl-10 pr-8 py-2.5 text-sm bg-slate-50/80 border border-slate-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none"
             />
             {searchQuery && (
