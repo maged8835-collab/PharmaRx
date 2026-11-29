@@ -10,42 +10,58 @@ import {
   type UILang,
 } from '../types/pharmacy';
 import { buildThermalStickers, computePatientRegimen } from '../utils/calculations';
+import { isPatientDischarged } from '../utils/patientLifecycle';
 
 interface ThermalLabelsViewProps {
   stickers: ThermalSticker[];
   sharedPatients: SavedPatientRecord[];
   formulary: FormularyDrug[];
   hasActivePatient?: boolean;
+  activePatientId?: string | null;
+  shiftDate: string;
   stickerSize: StickerSize;
   lang: UILang;
   onStickerSizeChange: (sz: StickerSize) => void;
   onGoToAutoFill: () => void;
 }
 
-type PrintScope = 'current' | 'ward' | 'all';
+type PrintScope = 'patient' | 'ward' | 'all';
 
 export function ThermalLabelsView({
   stickers,
   sharedPatients,
   formulary,
   hasActivePatient = true,
+  activePatientId = null,
+  shiftDate,
   stickerSize,
   lang,
   onStickerSizeChange,
   onGoToAutoFill,
 }: ThermalLabelsViewProps) {
   const isAr = lang === 'ar';
+  const activePatients = useMemo(
+    () => sharedPatients.filter((p) => !isPatientDischarged(p)),
+    [sharedPatients]
+  );
+
   const [printScope, setPrintScope] = useState<PrintScope>(
-    hasActivePatient ? 'current' : 'all'
+    hasActivePatient ? 'patient' : 'all'
+  );
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(
+    activePatientId || activePatients[0]?.id || ''
   );
   const [selectedWard, setSelectedWard] = useState<string>('PICU');
+  const [shiftOnlyForAll, setShiftOnlyForAll] = useState<boolean>(true);
   const [singlePrintId, setSinglePrintId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!hasActivePatient && printScope === 'current') {
-      setPrintScope('all');
+    if (activePatientId) {
+      setSelectedPatientId(activePatientId);
+    } else if (!selectedPatientId && activePatients.length > 0) {
+      setSelectedPatientId(activePatients[0].id);
     }
-  }, [hasActivePatient, printScope]);
+  }, [activePatientId, activePatients, selectedPatientId]);
 
   const stickerDimensionStyle = useMemo(() => {
     if (stickerSize === '50x30') return { width: '50mm', minHeight: '30mm' };
@@ -54,14 +70,32 @@ export function ThermalLabelsView({
   }, [stickerSize]);
 
   const scopedStickers = useMemo(() => {
-    if (printScope === 'current') return stickers;
+    if (printScope === 'patient') {
+      if (hasActivePatient && selectedPatientId === activePatientId) {
+        return stickers;
+      }
+      const target = activePatients.find((p) => p.id === selectedPatientId);
+      if (!target) return [];
+      const pInfo: PatientInfo = {
+        fullName: target.patient_name,
+        mrn: target.mrn,
+        ward: target.ward,
+        weightKg: target.weight_kg,
+        baseDate: target.base_date,
+        defaultStartTime: target.default_start_time,
+      };
+      const computed = computePatientRegimen(target.regimen || [], formulary, pInfo);
+      return buildThermalStickers(computed, pInfo, 'generic');
+    }
 
     const targets =
       printScope === 'ward'
-        ? sharedPatients.filter(
+        ? activePatients.filter(
             (p) => (p.ward || '').toLowerCase() === selectedWard.toLowerCase()
           )
-        : sharedPatients;
+        : shiftOnlyForAll
+          ? activePatients.filter((p) => p.base_date === shiftDate)
+          : activePatients;
 
     const all: ThermalSticker[] = [];
     for (const rec of targets) {
@@ -77,7 +111,18 @@ export function ThermalLabelsView({
       all.push(...buildThermalStickers(computed, pInfo, 'generic'));
     }
     return all;
-  }, [printScope, selectedWard, stickers, sharedPatients, formulary]);
+  }, [
+    printScope,
+    hasActivePatient,
+    selectedPatientId,
+    activePatientId,
+    stickers,
+    activePatients,
+    selectedWard,
+    shiftOnlyForAll,
+    shiftDate,
+    formulary,
+  ]);
 
   const displayedStickers = useMemo(() => {
     if (!singlePrintId) return scopedStickers;
@@ -122,11 +167,12 @@ export function ThermalLabelsView({
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
               {(
                 [
-                  ...(hasActivePatient
-                    ? [{ id: 'current' as PrintScope, label: isAr ? 'المريض الحالي' : 'Current Patient' }]
-                    : []),
-                  { id: 'ward' as PrintScope, label: isAr ? 'قسم محدد' : 'By Ward' },
-                  { id: 'all' as PrintScope, label: isAr ? 'جميع المرضى' : 'All Patients' },
+                  { id: 'patient' as PrintScope, label: isAr ? 'مريض محدد' : 'Specific Patient' },
+                  { id: 'ward' as PrintScope, label: isAr ? 'قسم كامل' : 'Full Ward' },
+                  {
+                    id: 'all' as PrintScope,
+                    label: isAr ? 'كل مرضى الوردية' : 'All Shift Patients',
+                  },
                 ] as Array<{ id: PrintScope; label: string }>
               ).map((sc) => (
                 <button
@@ -146,6 +192,26 @@ export function ThermalLabelsView({
               ))}
             </div>
 
+            {printScope === 'patient' && (
+              <select
+                value={selectedPatientId}
+                onChange={(e) => setSelectedPatientId(e.target.value)}
+                className="px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none max-w-[220px]"
+              >
+                {activePatients.length === 0 ? (
+                  <option value="">
+                    {isAr ? 'لا يوجد مرضى نشطون' : 'No active patients'}
+                  </option>
+                ) : (
+                  activePatients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.patient_name} ({p.ward || 'General'})
+                    </option>
+                  ))
+                )}
+              </select>
+            )}
+
             {printScope === 'ward' && (
               <select
                 value={selectedWard}
@@ -158,6 +224,26 @@ export function ThermalLabelsView({
                   </option>
                 ))}
               </select>
+            )}
+
+            {printScope === 'all' && (
+              <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={shiftOnlyForAll}
+                  onChange={(e) => setShiftOnlyForAll(e.target.checked)}
+                  className="rounded border-slate-300 text-sky-600"
+                />
+                <span>
+                  {shiftOnlyForAll
+                    ? isAr
+                      ? `وردية ${shiftDate} فقط`
+                      : `Shift ${shiftDate} only`
+                    : isAr
+                      ? 'كل النشطين'
+                      : 'All Active'}
+                </span>
+              </label>
             )}
 
             {/* Sticker Roll Size Selector */}

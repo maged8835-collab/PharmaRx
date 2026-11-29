@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { decodePatientAgeAndStatus, encodePatientAgeAndStatus } from './patientLifecycle';
 import type {
   ActivityLogRecord,
   DoseUnit,
@@ -459,6 +460,40 @@ export async function deleteSavedPatient(id: string): Promise<boolean> {
   if (!supabase) return false;
   const { error } = await supabase.from('patient_regimens').delete().eq('id', id);
   return !error;
+}
+
+export async function setPatientDischargeStatus(
+  id: string,
+  currentAgeValue: string | undefined,
+  dischargedAt: string | null
+): Promise<{ record: SavedPatientRecord | null; error: string | null }> {
+  if (!supabase) {
+    return { record: null, error: 'Supabase غير متصل.' };
+  }
+  const decoded = decodePatientAgeAndStatus(currentAgeValue);
+  const nextAgeValue = encodePatientAgeAndStatus(
+    {
+      ageYears: decoded.ageYears,
+      ageMonths: decoded.ageMonths,
+      ageDays: decoded.ageDays,
+    },
+    dischargedAt
+  );
+
+  const { data, error } = await supabase
+    .from('patient_regimens')
+    .update({
+      age_value: nextAgeValue,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) {
+    return { record: null, error: error.message };
+  }
+  return { record: data as SavedPatientRecord, error: null };
 }
 
 // ============================================================================

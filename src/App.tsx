@@ -4,6 +4,7 @@ import { HeaderNav } from './components/HeaderNav';
 import { LoginPage } from './components/LoginPage';
 import { PatientIntakeBar } from './components/PatientIntakeBar';
 import { PatientsBoard } from './components/PatientsBoard';
+import { ShiftCalendarBar } from './components/ShiftCalendarBar';
 import type {
   ActiveTab,
   AutoFilledDrug,
@@ -38,10 +39,15 @@ import {
   logActivity,
   releasePatientLock,
   savePatientToCloud,
+  setPatientDischargeStatus,
   signOutSupabase,
   updatePatientInCloud,
   upsertMedicationToSupabase,
 } from './utils/cloudSync';
+import {
+  decodePatientAgeAndStatus,
+  isPatientDischarged,
+} from './utils/patientLifecycle';
 import { createEmptyPatient, normalizeFormularyDrug } from './utils/storage';
 
 const AutoFillTable = lazy(() =>
@@ -152,6 +158,9 @@ export default function App() {
 
   const [patient, setPatient] = useState<PatientInfo>(() => createEmptyPatient());
   const [patientRegimen, setPatientRegimen] = useState<RegimenItem[]>([]);
+  const [shiftDate, setShiftDate] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10)
+  );
   const [pumpInitialDrugName, setPumpInitialDrugName] = useState<string | null>(null);
   const autoSaveReadyRef = useRef(false);
 
@@ -324,10 +333,10 @@ export default function App() {
     const lockRes = await acquirePatientLock(rec.id, session.displayName);
     autoSaveReadyRef.current = false;
 
-    const [y, m, d] =
-      rec.age_value && rec.age_value.includes(':')
-        ? rec.age_value.split(':')
-        : [rec.age_unit === 'years' ? rec.age_value || '' : '', rec.age_unit === 'months' ? rec.age_value || '' : '', rec.age_unit === 'days' ? rec.age_value || '' : ''];
+    const decodedAge = decodePatientAgeAndStatus(rec.age_value);
+    const y = decodedAge.ageYears || (rec.age_unit === 'years' ? String(rec.age_value || '') : '');
+    const m = decodedAge.ageMonths || (rec.age_unit === 'months' ? String(rec.age_value || '') : '');
+    const d = decodedAge.ageDays || (rec.age_unit === 'days' ? String(rec.age_value || '') : '');
 
     setPatient({
       fullName: rec.patient_name,
@@ -743,6 +752,36 @@ export default function App() {
     }
   };
 
+  const handleToggleDischarge = async (
+    rec: SavedPatientRecord,
+    dischargedAt: string | null
+  ) => {
+    const { record, error } = await setPatientDischargeStatus(
+      rec.id,
+      rec.age_value,
+      dischargedAt
+    );
+    if (error || !record) {
+      showToast(`تعذر تحديث حالة المريض: ${error}`);
+      return;
+    }
+    setSharedPatients((prev) =>
+      prev.map((p) => (p.id === record.id ? record : p))
+    );
+    logActivity(
+      session,
+      dischargedAt ? 'DISCHARGE_PATIENT' : 'RESTORE_PATIENT',
+      dischargedAt
+        ? `تسجيل خروج المريض: ${record.patient_name} (${dischargedAt})`
+        : `إعادة تنويم المريض: ${record.patient_name}`
+    );
+    showToast(
+      dischargedAt
+        ? `تم تسجيل خروج "${record.patient_name}" ونقله إلى الأرشيف.`
+        : `تمت إعادة "${record.patient_name}" إلى قائمة المرضى النشطين.`
+    );
+  };
+
   const handleTabChange = async (nextTab: ActiveTab) => {
     if (nextTab === 'patients' && activePatientId) {
       await handleBackToPatients();
@@ -783,6 +822,19 @@ export default function App() {
         onToggleTheme={() => setIsDark((prev) => !prev)}
         onToggleLang={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
         onLogout={handleLogout}
+      />
+
+      <ShiftCalendarBar
+        shiftDate={shiftDate}
+        activeCount={sharedPatients.filter((p) => !isPatientDischarged(p)).length}
+        dayShiftCount={
+          sharedPatients.filter(
+            (p) => !isPatientDischarged(p) && p.base_date === shiftDate
+          ).length
+        }
+        dischargedCount={sharedPatients.filter((p) => isPatientDischarged(p)).length}
+        lang={lang}
+        onShiftDateChange={setShiftDate}
       />
 
       {configToast && (
@@ -859,6 +911,7 @@ export default function App() {
             {activeTab === 'patients' && (
               <PatientsBoard
                 patients={sharedPatients}
+                shiftDate={shiftDate}
                 currentUserId={session.userId}
                 isAdmin={session.role === 'Admin'}
                 isLoading={isLoadingFormulary}
@@ -867,6 +920,7 @@ export default function App() {
                 onOpenPatient={handleOpenPatient}
                 onCreatePatient={handleCreateNewPatient}
                 onImportPatientsCsv={handleImportPatientsCsv}
+                onToggleDischarge={handleToggleDischarge}
                 onDeletePatient={handleDeleteSavedPatient}
                 onForceUnlock={handleForceUnlock}
                 onExportShiftCsv={handleExportShiftExcel}
@@ -954,6 +1008,8 @@ export default function App() {
                 sharedPatients={sharedPatients}
                 formulary={formulary}
                 hasActivePatient={Boolean(activePatientId)}
+                activePatientId={activePatientId}
+                shiftDate={shiftDate}
                 stickerSize={stickerSize}
                 lang={lang}
                 onStickerSizeChange={setStickerSize}

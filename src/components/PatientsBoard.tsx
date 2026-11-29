@@ -1,15 +1,18 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   FileSpreadsheet,
   LayoutGrid,
   List,
   Lock,
   LockOpen,
+  LogOut,
   Pill,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -24,9 +27,11 @@ import {
   type UILang,
 } from '../types/pharmacy';
 import { ConfirmDialog } from './ConfirmDialog';
+import { getPatientDischargeDate, isPatientDischarged } from '../utils/patientLifecycle';
 
 interface PatientsBoardProps {
   patients: SavedPatientRecord[];
+  shiftDate: string;
   currentUserId?: string;
   isAdmin: boolean;
   isLoading: boolean;
@@ -35,6 +40,7 @@ interface PatientsBoardProps {
   onOpenPatient: (record: SavedPatientRecord) => void;
   onCreatePatient: (patient: PatientInfo) => Promise<void>;
   onImportPatientsCsv: (e: ChangeEvent<HTMLInputElement>) => void;
+  onToggleDischarge: (record: SavedPatientRecord, dischargedAt: string | null) => void;
   onDeletePatient: (id: string) => void;
   onForceUnlock: (id: string) => void;
   onExportShiftCsv: (filteredPatients: SavedPatientRecord[]) => void;
@@ -54,6 +60,7 @@ function isActivelyLockedByOther(
 
 export function PatientsBoard({
   patients,
+  shiftDate,
   currentUserId,
   isAdmin,
   isLoading,
@@ -62,6 +69,7 @@ export function PatientsBoard({
   onOpenPatient,
   onCreatePatient,
   onImportPatientsCsv,
+  onToggleDischarge,
   onDeletePatient,
   onForceUnlock,
   onExportShiftCsv,
@@ -69,10 +77,15 @@ export function PatientsBoard({
   const isAr = lang === 'ar';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWard, setSelectedWard] = useState('All');
+  const [boardSection, setBoardSection] = useState<'active' | 'discharged'>('active');
+  const [dayFilterOnly, setDayFilterOnly] = useState(false);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [pendingDeletePatient, setPendingDeletePatient] = useState<SavedPatientRecord | null>(
+    null
+  );
+  const [pendingDischargePatient, setPendingDischargePatient] = useState<SavedPatientRecord | null>(
     null
   );
 
@@ -85,29 +98,42 @@ export function PatientsBoard({
     ageMonths: '',
     ageDays: '',
     renalImpairment: false,
-    baseDate: new Date().toISOString().slice(0, 10),
+    baseDate: shiftDate,
     defaultStartTime: '12:00',
   });
 
+  const activePatients = useMemo(
+    () => patients.filter((p) => !isPatientDischarged(p)),
+    [patients]
+  );
+
+  const dischargedPatients = useMemo(
+    () => patients.filter((p) => isPatientDischarged(p)),
+    [patients]
+  );
+
+  const sectionPatients = boardSection === 'active' ? activePatients : dischargedPatients;
+
   const wardCounts = useMemo(() => {
-    const counts: Record<string, number> = { All: patients.length };
-    for (const p of patients) {
+    const counts: Record<string, number> = { All: sectionPatients.length };
+    for (const p of sectionPatients) {
       const w = (p.ward || 'General').trim() || 'General';
       counts[w] = (counts[w] || 0) + 1;
     }
     return counts;
-  }, [patients]);
+  }, [sectionPatients]);
 
   const wards = useMemo(() => {
     const set = new Set(
-      patients.map((p) => (p.ward || 'General').trim() || 'General')
+      sectionPatients.map((p) => (p.ward || 'General').trim() || 'General')
     );
     return ['All', ...Array.from(set)];
-  }, [patients]);
+  }, [sectionPatients]);
 
   const filteredPatients = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return patients.filter((p) => {
+    return sectionPatients.filter((p) => {
+      if (dayFilterOnly && p.base_date !== shiftDate) return false;
       const wardLabel = (p.ward || 'General').trim() || 'General';
       if (selectedWard !== 'All' && wardLabel !== selectedWard) return false;
       if (!q) return true;
@@ -117,7 +143,7 @@ export function PatientsBoard({
         wardLabel.toLowerCase().includes(q)
       );
     });
-  }, [patients, searchQuery, selectedWard]);
+  }, [sectionPatients, dayFilterOnly, shiftDate, searchQuery, selectedWard]);
 
   const handleCreateSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -150,9 +176,50 @@ export function PatientsBoard({
               <Users className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">
-                {isAr ? `ملفات مرضى الوردية (${patients.length})` : `Shift Patient Files (${patients.length})`}
-              </h2>
+              <button
+                onClick={() => setBoardSection('active')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
+                  boardSection === 'active'
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {isAr
+                  ? `المرضى النشطون (${activePatients.length})`
+                  : `Active Inpatients (${activePatients.length})`}
+              </button>
+              <button
+                onClick={() => setBoardSection('discharged')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all inline-flex items-center gap-1.5 ${
+                  boardSection === 'discharged'
+                    ? 'bg-slate-800 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <Archive className="w-3.5 h-3.5" />
+                <span>
+                  {isAr
+                    ? `سجل الخروج (${dischargedPatients.length})`
+                    : `Discharged (${dischargedPatients.length})`}
+                </span>
+              </button>
+              <button
+                onClick={() => setDayFilterOnly((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border transition-all ${
+                  dayFilterOnly
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+                title={isAr ? 'تصفية حسب يوم التقويم المحدد' : 'Filter by selected shift calendar date'}
+              >
+                {dayFilterOnly
+                  ? isAr
+                    ? `يوم ${shiftDate} فقط`
+                    : `${shiftDate} Only`
+                  : isAr
+                    ? 'كل الأيام'
+                    : 'All Dates'}
+              </button>
               <p className="text-xs text-slate-500">
                 {isAr
                   ? 'اختر أي مريض للدخول على علاجاته أو إضافة أوامر جديدة — الملفات مشتركة مع قفل تلقائي لمنع التضارب'
@@ -363,6 +430,24 @@ export function PatientsBoard({
                           >
                             {lockedByOther ? (isAr ? 'عرض' : 'View') : (isAr ? 'فتح' : 'Open')}
                           </button>
+                          {!lockedByOther && boardSection === 'active' && (
+                            <button
+                              onClick={() => setPendingDischargePatient(rec)}
+                              className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold cursor-pointer"
+                              title={isAr ? 'تسجيل خروج ونقل للأرشيف' : 'Discharge to Archive'}
+                            >
+                              {isAr ? 'خروج' : 'Discharge'}
+                            </button>
+                          )}
+                          {!lockedByOther && boardSection === 'discharged' && (
+                            <button
+                              onClick={() => onToggleDischarge(rec, null)}
+                              className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold cursor-pointer"
+                              title={isAr ? 'إعادة للنشطين' : 'Restore to Active'}
+                            >
+                              {isAr ? 'استرجاع' : 'Restore'}
+                            </button>
+                          )}
                           {(isAdmin || rec.user_id === currentUserId) && !lockedByOther && (
                             <button
                               onClick={() => setPendingDeletePatient(rec)}
@@ -459,6 +544,14 @@ export function PatientsBoard({
                         Renal
                       </span>
                     )}
+
+                    {getPatientDischargeDate(rec) && (
+                      <span className="px-2 py-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+                        {isAr
+                          ? `خروج: ${getPatientDischargeDate(rec)}`
+                          : `Discharged: ${getPatientDischargeDate(rec)}`}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -478,13 +571,35 @@ export function PatientsBoard({
                     <ArrowLeft className="w-3.5 h-3.5" />
                   </button>
 
-                  {isAdmin && lockedByOther && (
+                    {isAdmin && lockedByOther && (
                     <button
                       onClick={() => onForceUnlock(rec.id)}
                       className="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 cursor-pointer"
                       title="فك القفل (Admin)"
                     >
                       <LockOpen className="w-4 h-4" />
+                    </button>
+                  )}
+
+                  {!lockedByOther && boardSection === 'active' && (
+                    <button
+                      onClick={() => setPendingDischargePatient(rec)}
+                      className="px-2.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                      title={isAr ? 'تسجيل خروج المريض ونقله للأرشيف' : 'Discharge patient to archive'}
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'خروج' : 'Discharge'}</span>
+                    </button>
+                  )}
+
+                  {!lockedByOther && boardSection === 'discharged' && (
+                    <button
+                      onClick={() => onToggleDischarge(rec, null)}
+                      className="px-2.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                      title={isAr ? 'إعادة تنويم في القائمة النشطة' : 'Restore to active inpatients'}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'استرجاع' : 'Restore'}</span>
                     </button>
                   )}
 
@@ -660,6 +775,25 @@ export function PatientsBoard({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDischargePatient)}
+        title={isAr ? 'تسجيل خروج المريض' : 'Discharge Patient'}
+        message={
+          isAr
+            ? `هل تم خروج المريض "${pendingDischargePatient?.patient_name}"؟ سيتم نقل ملفه إلى قسم سجل الخروج (الأرشيف) بعيداً عن الملفات النشطة.`
+            : `Discharge "${pendingDischargePatient?.patient_name}" and move their file to the Discharged archive?`
+        }
+        confirmLabel={isAr ? 'نعم، تسجيل خروج' : 'Confirm Discharge'}
+        cancelLabel={isAr ? 'إلغاء' : 'Cancel'}
+        onCancel={() => setPendingDischargePatient(null)}
+        onConfirm={() => {
+          if (pendingDischargePatient) {
+            onToggleDischarge(pendingDischargePatient, shiftDate);
+            setPendingDischargePatient(null);
+          }
+        }}
+      />
 
       <ConfirmDialog
         isOpen={Boolean(pendingDeletePatient)}
