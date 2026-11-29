@@ -684,10 +684,7 @@ export default function App() {
     (activeTab === 'regimen' || activeTab === 'autofill' || activeTab === 'labels');
 
   return (
-    <div
-      dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className="min-h-screen bg-[#F6F9FC] text-slate-900 font-sans pb-12"
-    >
+    <div className="min-h-screen bg-[#F6F9FC] text-slate-900 font-sans pb-12">
       <HeaderNav
         formularyCount={formulary.length}
         autoFilledCount={autoFilledDrugs.length}
