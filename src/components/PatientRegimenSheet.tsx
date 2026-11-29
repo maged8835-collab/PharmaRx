@@ -44,7 +44,11 @@ interface PatientRegimenSheetProps {
   onGoToLabels: () => void;
   onQuickAddDrug: (drug: AutoFilledDrug) => void;
   onToggleSlotPrepared: (regimenId: string, slotIndex: number) => void;
-  onUpdateItem: (regimenId: string, field: 'frequency' | 'startTime', value: string) => void;
+  onUpdateItem: (
+    regimenId: string,
+    field: 'frequency' | 'startTime' | 'route',
+    value: string
+  ) => void;
   onRemoveItem: (regimenId: string) => void;
 }
 
@@ -416,10 +420,10 @@ export function PatientRegimenSheet({
                 )}
 
                 <div className="pt-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-                  <div className="md:col-span-4 grid grid-cols-2 gap-2">
+                  <div className="md:col-span-5 grid grid-cols-3 gap-2">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                        Frequency
+                        {isAr ? 'الجدول (24/12/8h)' : 'Schedule (Freq)'}
                       </label>
                       <select
                         disabled={isReadOnly}
@@ -439,7 +443,36 @@ export function PatientRegimenSheet({
 
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                        Start Time
+                        {isAr ? 'طريقة الإعطاء' : 'Route'}
+                      </label>
+                      <select
+                        disabled={isReadOnly}
+                        value={item.route}
+                        onChange={(e) => onUpdateItem(item.regimenId, 'route', e.target.value)}
+                        className="w-full p-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg disabled:opacity-60"
+                      >
+                        <option value="IV Shot">IV Shot</option>
+                        <option value="IV Infusion">IV Infusion</option>
+                        <option value="Continuous Infusion">Continuous Infusion</option>
+                        <option value="SC Shot">SC Shot</option>
+                        <option value="IM">IM</option>
+                        <option value="PO / SL">PO / SL</option>
+                        {![
+                          'IV Shot',
+                          'IV Infusion',
+                          'Continuous Infusion',
+                          'SC Shot',
+                          'IM',
+                          'PO / SL',
+                        ].includes(item.route) && (
+                          <option value={item.route}>{item.route}</option>
+                        )}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                        {isAr ? 'أول جرعة' : 'Start Time'}
                       </label>
                       <input
                         type="time"
@@ -451,7 +484,7 @@ export function PatientRegimenSheet({
                     </div>
                   </div>
 
-                  <div className="md:col-span-8">
+                  <div className="md:col-span-7">
                     <div className="text-[10px] font-bold text-slate-500 uppercase mb-1.5 flex items-center justify-between gap-2 flex-wrap">
                       <span className="flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-sky-600" />

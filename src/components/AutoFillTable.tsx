@@ -36,6 +36,7 @@ interface AutoFillTableProps {
   onInlineDoseChange: (drugId: string, val: string) => void;
   onInlineConcChange: (drugId: string, val: string) => void;
   onFreqChange: (drugId: string, freq: FrequencyKey) => void;
+  onRouteChange: (drugId: string, route: string) => void;
   onAddDrug: (drug: AutoFilledDrug) => void;
 }
 
@@ -63,6 +64,7 @@ export function AutoFillTable({
   onInlineDoseChange,
   onInlineConcChange,
   onFreqChange,
+  onRouteChange,
   onAddDrug,
 }: AutoFillTableProps) {
   const isAr = lang === 'ar';
@@ -463,9 +465,28 @@ export function AutoFillTable({
                           </option>
                         ))}
                       </select>
-                      <span className="inline-block text-[11px] font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">
-                        {drug.route}
-                      </span>
+                      <select
+                        value={drug.route}
+                        onChange={(e) => onRouteChange(drug.id, e.target.value)}
+                        className="w-full p-1.5 text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-lg outline-none"
+                      >
+                        <option value="IV Shot">IV Shot</option>
+                        <option value="IV Infusion">IV Infusion</option>
+                        <option value="Continuous Infusion">Continuous Infusion</option>
+                        <option value="SC Shot">SC Shot</option>
+                        <option value="IM">IM</option>
+                        <option value="PO / SL">PO / SL</option>
+                        {![
+                          'IV Shot',
+                          'IV Infusion',
+                          'Continuous Infusion',
+                          'SC Shot',
+                          'IM',
+                          'PO / SL',
+                        ].includes(drug.route) && (
+                          <option value={drug.route}>{drug.route}</option>
+                        )}
+                      </select>
                     </td>
 
                     <td className="py-4 px-5 text-center whitespace-nowrap">

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,11 +10,17 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Upload,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import type { AgeUnit, PatientInfo, SavedPatientRecord, UILang } from '../types/pharmacy';
+import {
+  APPROVED_WARDS,
+  type PatientInfo,
+  type SavedPatientRecord,
+  type UILang,
+} from '../types/pharmacy';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface PatientsBoardProps {
@@ -26,6 +32,7 @@ interface PatientsBoardProps {
   onRefresh: () => void;
   onOpenPatient: (record: SavedPatientRecord) => void;
   onCreatePatient: (patient: PatientInfo) => Promise<void>;
+  onImportPatientsCsv: (e: ChangeEvent<HTMLInputElement>) => void;
   onDeletePatient: (id: string) => void;
   onForceUnlock: (id: string) => void;
   onExportShiftCsv: (filteredPatients: SavedPatientRecord[]) => void;
@@ -52,6 +59,7 @@ export function PatientsBoard({
   onRefresh,
   onOpenPatient,
   onCreatePatient,
+  onImportPatientsCsv,
   onDeletePatient,
   onForceUnlock,
   onExportShiftCsv,
@@ -68,10 +76,11 @@ export function PatientsBoard({
   const [newForm, setNewForm] = useState<PatientInfo>({
     fullName: '',
     mrn: '',
-    ward: '',
+    ward: 'PICU',
     weightKg: 10,
-    ageValue: '',
-    ageUnit: 'years',
+    ageYears: '',
+    ageMonths: '',
+    ageDays: '',
     renalImpairment: false,
     baseDate: new Date().toISOString().slice(0, 10),
     defaultStartTime: '12:00',
@@ -108,10 +117,11 @@ export function PatientsBoard({
     setNewForm({
       fullName: '',
       mrn: '',
-      ward: '',
+      ward: 'PICU',
       weightKg: 10,
-      ageValue: '',
-      ageUnit: 'years',
+      ageYears: '',
+      ageMonths: '',
+      ageDays: '',
       renalImpairment: false,
       baseDate: new Date().toISOString().slice(0, 10),
       defaultStartTime: '12:00',
@@ -161,6 +171,20 @@ export function PatientsBoard({
                   : `Export Shift Sheet (${filteredPatients.length})`}
               </span>
             </button>
+
+            <label
+              className="px-3.5 py-2.5 rounded-2xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="CSV: PatientName, MRN, Ward, WeightKg, AgeYears, AgeMonths"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{isAr ? 'استيراد مرضى CSV' : 'Import CSV'}</span>
+              <input
+                type="file"
+                accept=".csv"
+                onChange={onImportPatientsCsv}
+                className="hidden"
+              />
+            </label>
 
             <button
               onClick={() => setIsNewModalOpen(true)}
@@ -409,15 +433,19 @@ export function PatientsBoard({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Ward / القسم
+                    {isAr ? 'القسم (Ward)' : 'Ward'}
                   </label>
-                  <input
-                    type="text"
-                    value={newForm.ward}
+                  <select
+                    value={newForm.ward || 'PICU'}
                     onChange={(e) => setNewForm({ ...newForm, ward: e.target.value })}
-                    placeholder="PICU / قسطرة"
                     className="w-full p-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl"
-                  />
+                  >
+                    {APPROVED_WARDS.map((w) => (
+                      <option key={w} value={w}>
+                        {w}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-extrabold text-sky-700 mb-1">
@@ -435,28 +463,44 @@ export function PatientsBoard({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl text-xs">
-                  <span className="font-bold text-slate-500">Age:</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl text-xs">
+                  <span className="font-bold text-slate-500">{isAr ? 'العمر:' : 'Age:'}</span>
                   <input
                     type="number"
                     min="0"
-                    placeholder="—"
-                    value={newForm.ageValue ?? ''}
-                    onChange={(e) => setNewForm({ ...newForm, ageValue: e.target.value })}
-                    className="w-12 bg-transparent font-mono font-bold outline-none"
+                    placeholder="0"
+                    value={newForm.ageYears ?? ''}
+                    onChange={(e) => setNewForm({ ...newForm, ageYears: e.target.value })}
+                    className="w-10 bg-white border border-slate-200 rounded px-1 py-0.5 font-mono font-bold text-center outline-none"
                   />
-                  <select
-                    value={newForm.ageUnit || 'years'}
-                    onChange={(e) =>
-                      setNewForm({ ...newForm, ageUnit: e.target.value as AgeUnit })
-                    }
-                    className="bg-transparent font-bold outline-none"
-                  >
-                    <option value="days">Days</option>
-                    <option value="months">Months</option>
-                    <option value="years">Years</option>
-                  </select>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    {isAr ? 'سنة' : 'Yr'}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="11"
+                    placeholder="0"
+                    value={newForm.ageMonths ?? ''}
+                    onChange={(e) => setNewForm({ ...newForm, ageMonths: e.target.value })}
+                    className="w-10 bg-white border border-slate-200 rounded px-1 py-0.5 font-mono font-bold text-center outline-none"
+                  />
+                  <span className="text-[11px] font-bold text-slate-500">
+                    {isAr ? 'شهر' : 'Mo'}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="30"
+                    placeholder="0"
+                    value={newForm.ageDays ?? ''}
+                    onChange={(e) => setNewForm({ ...newForm, ageDays: e.target.value })}
+                    className="w-10 bg-white border border-slate-200 rounded px-1 py-0.5 font-mono font-bold text-center outline-none"
+                  />
+                  <span className="text-[11px] font-bold text-slate-500">
+                    {isAr ? 'يوم' : 'D'}
+                  </span>
                 </div>
 
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl cursor-pointer">

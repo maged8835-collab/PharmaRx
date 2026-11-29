@@ -1,8 +1,9 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Download, Edit3, Globe, Loader2, Plus, Search, Upload } from 'lucide-react';
+import { Download, Edit3, Globe, Loader2, Plus, Search, Trash2, Upload } from 'lucide-react';
 import type { DoseUnit, FormularyDrug, FrequencyKey, NewDrugFormState, UILang } from '../types/pharmacy';
 import { FREQUENCY_CONFIG, VALID_DOSE_UNITS } from '../utils/calculations';
 import { searchRxNormIngredients, type RxNormIngredientMatch } from '../utils/rxnorm';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface PrepStandardsViewProps {
   formulary: FormularyDrug[];
@@ -19,6 +20,7 @@ interface PrepStandardsViewProps {
       stability: string;
     }
   ) => void;
+  onDeleteDrug: (drugId: string) => void;
   onExportJson: () => void;
   onImportFile: (e: ChangeEvent<HTMLInputElement>) => void;
 }
@@ -30,10 +32,12 @@ export function PrepStandardsView({
   onNewDrugFormChange,
   onAddNewDrug,
   onSaveDrugEdit,
+  onDeleteDrug,
   onExportJson,
   onImportFile,
 }: PrepStandardsViewProps) {
   const isAr = lang === 'ar';
+  const [pendingDeleteDrug, setPendingDeleteDrug] = useState<FormularyDrug | null>(null);
   const [editingDrugId, setEditingDrugId] = useState<string | null>(null);
   const [editConcValue, setEditConcValue] = useState('');
   const [editDiluentValue, setEditDiluentValue] = useState('');
@@ -527,13 +531,22 @@ export function PrepStandardsView({
                       </div>
                     </div>
 
-                    <button
-                      onClick={() => startEditing(drug)}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-800 border border-slate-200 flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Edit</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => startEditing(drug)}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-800 border border-slate-200 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        onClick={() => setPendingDeleteDrug(drug)}
+                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 cursor-pointer"
+                        title={isAr ? 'حذف الدواء من القاعدة' : 'Delete medication'}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -541,6 +554,25 @@ export function PrepStandardsView({
           })}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDeleteDrug)}
+        title={isAr ? 'حذف دواء من القاعدة' : 'Delete Medication'}
+        message={
+          isAr
+            ? `هل تريد حذف "${pendingDeleteDrug?.genericName}" من قاعدة بيانات الأدوية؟`
+            : `Delete "${pendingDeleteDrug?.genericName}" from the formulary?`
+        }
+        confirmLabel={isAr ? 'حذف' : 'Delete'}
+        cancelLabel={isAr ? 'إلغاء' : 'Cancel'}
+        onCancel={() => setPendingDeleteDrug(null)}
+        onConfirm={() => {
+          if (pendingDeleteDrug) {
+            onDeleteDrug(pendingDeleteDrug.id);
+            setPendingDeleteDrug(null);
+          }
+        }}
+      />
     </div>
   );
 }

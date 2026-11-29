@@ -134,6 +134,12 @@ export function isRenallyClearedDrug(drugId: string): boolean {
 }
 
 export function isNeonatePatient(patient: PatientInfo): boolean {
+  const yrs = Number(patient.ageYears) || 0;
+  const mos = Number(patient.ageMonths) || 0;
+  const days = Number(patient.ageDays) || 0;
+  if (yrs === 0 && mos === 0 && days > 0 && days <= 28) {
+    return true;
+  }
   const ageVal = Number(patient.ageValue);
   if (!Number.isFinite(ageVal) || ageVal <= 0) return false;
   return patient.ageUnit === 'days' && ageVal <= 28;

@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, CloudUpload, Gauge, Loader2, Lock, User } from 'lucide-react';
-import type { AgeUnit, PatientInfo, SyncStatus, UILang } from '../types/pharmacy';
+import { APPROVED_WARDS, type PatientInfo, type SyncStatus, type UILang } from '../types/pharmacy';
 import { isNeonatePatient } from '../utils/clinicalSafety';
 
 interface PatientIntakeBarProps {
@@ -158,18 +158,26 @@ export function PatientIntakeBar({
             <label className="block text-[11px] font-bold text-slate-500 mb-1">
               {isAr ? 'القسم (Ward)' : 'Ward / Unit'}
             </label>
-            <input
-              type="text"
+            <select
               disabled={isReadOnly}
-              value={patient.ward}
+              value={patient.ward || 'PICU'}
               onChange={(e) => onChange({ ...patient, ward: e.target.value })}
-              placeholder="PICU / WARD"
               className="w-full px-3 py-2.5 text-sm font-bold bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-sky-500/25 focus:border-sky-500 outline-none transition-all disabled:opacity-60"
-            />
+            >
+              {APPROVED_WARDS.map((w) => (
+                <option key={w} value={w}>
+                  {w}
+                </option>
+              ))}
+              {patient.ward &&
+                !(APPROVED_WARDS as readonly string[]).includes(patient.ward) && (
+                  <option value={patient.ward}>{patient.ward}</option>
+                )}
+            </select>
           </div>
 
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-extrabold text-sky-700 mb-1">
+            <label className="block text-[11px] font-extrabold text-sky-700 dark:text-sky-400 mb-1">
               {isAr ? 'الوزن (kg)*' : 'WEIGHT (kg)*'}
             </label>
             <div className="relative">
@@ -181,9 +189,9 @@ export function PatientIntakeBar({
                 disabled={isReadOnly}
                 value={patient.weightKg}
                 onChange={(e) => onChange({ ...patient, weightKg: e.target.value })}
-                className="w-full px-3.5 py-2 text-lg font-black font-mono tabular-nums bg-gradient-to-r from-sky-50 to-sky-100/70 border-2 border-sky-500/80 text-sky-950 rounded-xl focus:ring-4 focus:ring-sky-500/15 focus:border-sky-600 outline-none transition-all disabled:opacity-60"
+                className="w-full px-3.5 py-2 text-lg font-black font-mono tabular-nums bg-gradient-to-r from-sky-50 to-sky-100/70 dark:from-slate-800 dark:to-slate-800 border-2 border-sky-500/80 dark:border-sky-400 text-sky-950 dark:text-sky-300 rounded-xl focus:ring-4 focus:ring-sky-500/15 focus:border-sky-600 outline-none transition-all disabled:opacity-60"
               />
-              <span className="absolute right-3 top-2.5 text-xs font-extrabold text-sky-700">
+              <span className="absolute right-3 top-2.5 text-xs font-extrabold text-sky-700 dark:text-sky-400">
                 kg
               </span>
             </div>
@@ -220,30 +228,55 @@ export function PatientIntakeBar({
         </div>
 
         <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs">
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-xl">
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl flex-wrap">
             <span className="font-bold text-slate-500">{isAr ? 'العمر:' : 'Age:'}</span>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              placeholder="—"
-              disabled={isReadOnly}
-              value={patient.ageValue ?? ''}
-              onChange={(e) => onChange({ ...patient, ageValue: e.target.value })}
-              className="w-12 bg-transparent font-mono font-bold text-slate-800 outline-none text-center disabled:opacity-60"
-            />
-            <select
-              disabled={isReadOnly}
-              value={patient.ageUnit || 'years'}
-              onChange={(e) =>
-                onChange({ ...patient, ageUnit: e.target.value as AgeUnit })
-              }
-              className="bg-transparent font-bold text-slate-700 outline-none cursor-pointer disabled:opacity-60"
-            >
-              <option value="days">{isAr ? 'يوم' : 'Days'}</option>
-              <option value="months">{isAr ? 'شهر' : 'Months'}</option>
-              <option value="years">{isAr ? 'سنة' : 'Years'}</option>
-            </select>
+            <label className="flex items-center gap-1">
+              <input
+                type="number"
+                min="0"
+                step="1"
+                placeholder="0"
+                disabled={isReadOnly}
+                value={patient.ageYears ?? ''}
+                onChange={(e) => onChange({ ...patient, ageYears: e.target.value })}
+                className="w-11 bg-white dark:bg-slate-800 border border-slate-200 rounded-lg px-1.5 py-0.5 font-mono font-bold text-slate-800 outline-none text-center disabled:opacity-60"
+              />
+              <span className="text-[11px] font-bold text-slate-500">
+                {isAr ? 'سنة' : 'Yr'}
+              </span>
+            </label>
+            <label className="flex items-center gap-1">
+              <input
+                type="number"
+                min="0"
+                max="11"
+                step="1"
+                placeholder="0"
+                disabled={isReadOnly}
+                value={patient.ageMonths ?? ''}
+                onChange={(e) => onChange({ ...patient, ageMonths: e.target.value })}
+                className="w-11 bg-white dark:bg-slate-800 border border-slate-200 rounded-lg px-1.5 py-0.5 font-mono font-bold text-slate-800 outline-none text-center disabled:opacity-60"
+              />
+              <span className="text-[11px] font-bold text-slate-500">
+                {isAr ? 'شهر' : 'Mo'}
+              </span>
+            </label>
+            <label className="flex items-center gap-1">
+              <input
+                type="number"
+                min="0"
+                max="30"
+                step="1"
+                placeholder="0"
+                disabled={isReadOnly}
+                value={patient.ageDays ?? ''}
+                onChange={(e) => onChange({ ...patient, ageDays: e.target.value })}
+                className="w-11 bg-white dark:bg-slate-800 border border-slate-200 rounded-lg px-1.5 py-0.5 font-mono font-bold text-slate-800 outline-none text-center disabled:opacity-60"
+              />
+              <span className="text-[11px] font-bold text-slate-500">
+                {isAr ? 'يوم' : 'Day'}
+              </span>
+            </label>
           </div>
 
           {neonate && (

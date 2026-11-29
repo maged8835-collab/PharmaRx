@@ -96,11 +96,24 @@ export interface FormularyDrug {
 
 export type AgeUnit = 'days' | 'months' | 'years';
 
+export const APPROVED_WARDS = [
+  'NICU',
+  'PICU',
+  'PICU 1',
+  'PICU 2',
+  'Isolation',
+  'Intermediate',
+  'Ward',
+] as const;
+
 export interface PatientInfo {
   fullName: string;
   mrn: string;
   ward: string;
   weightKg: number | string;
+  ageYears?: number | string;
+  ageMonths?: number | string;
+  ageDays?: number | string;
   ageValue?: number | string;
   ageUnit?: AgeUnit;
   renalImpairment?: boolean;

@@ -30,6 +30,7 @@ import {
 import {
   acquirePatientLock,
   bulkUpsertMedicationsToSupabase,
+  deleteMedicationFromSupabase,
   deleteSavedPatient,
   fetchMedicationsFromSupabase,
   fetchSharedPatients,
@@ -233,6 +234,9 @@ export default function App() {
   const [selectedFreqOverrideByDrug, setSelectedFreqOverrideByDrug] = useState<
     Record<string, FrequencyKey>
   >({});
+  const [selectedRouteOverrideByDrug, setSelectedRouteOverrideByDrug] = useState<
+    Record<string, string>
+  >({});
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
 
   const [stickerSize, setStickerSize] = useState<StickerSize>('60x40');
@@ -272,16 +276,20 @@ export default function App() {
           drug.category.toLowerCase().includes(q);
         return matchesCategory && matchesQuery;
       })
-      .map((drug) =>
-        computeAutoFilledDrug(
+      .map((drug) => {
+        const computed = computeAutoFilledDrug(
           drug,
           w,
           selectedPresetsByDrug[drug.id],
           inlineDoseOverrideByDrug[drug.id],
           inlineConcOverrideByDrug[drug.id],
           selectedFreqOverrideByDrug[drug.id]
-        )
-      );
+        );
+        return {
+          ...computed,
+          route: selectedRouteOverrideByDrug[drug.id] || computed.route,
+        };
+      });
   }, [
     formulary,
     patient.weightKg,
@@ -291,6 +299,7 @@ export default function App() {
     inlineDoseOverrideByDrug,
     inlineConcOverrideByDrug,
     selectedFreqOverrideByDrug,
+    selectedRouteOverrideByDrug,
     showSelectedOnly,
     regimenDrugIds,
   ]);
@@ -314,11 +323,19 @@ export default function App() {
     const lockRes = await acquirePatientLock(rec.id, session.displayName);
     autoSaveReadyRef.current = false;
 
+    const [y, m, d] =
+      rec.age_value && rec.age_value.includes(':')
+        ? rec.age_value.split(':')
+        : [rec.age_unit === 'years' ? rec.age_value || '' : '', rec.age_unit === 'months' ? rec.age_value || '' : '', rec.age_unit === 'days' ? rec.age_value || '' : ''];
+
     setPatient({
       fullName: rec.patient_name,
       mrn: rec.mrn,
-      ward: rec.ward,
+      ward: rec.ward || 'PICU',
       weightKg: rec.weight_kg,
+      ageYears: y,
+      ageMonths: m,
+      ageDays: d,
       ageValue: rec.age_value || '',
       ageUnit: rec.age_unit || 'years',
       renalImpairment: Boolean(rec.renal_impairment),
@@ -363,7 +380,12 @@ export default function App() {
 
   const handleCreateNewPatient = async (newPat: PatientInfo) => {
     if (!session?.userId) return;
-    const { record, error } = await savePatientToCloud(session.userId, newPat, []);
+    const normalizedPat: PatientInfo = {
+      ...newPat,
+      ageValue: `${newPat.ageYears || 0}:${newPat.ageMonths || 0}:${newPat.ageDays || 0}`,
+      ageUnit: 'years',
+    };
+    const { record, error } = await savePatientToCloud(session.userId, normalizedPat, []);
     if (error || !record) {
       showToast(`تعذر إنشاء ملف المريض: ${error}`);
       return;
@@ -375,6 +397,51 @@ export default function App() {
       `إنشاء ملف مريض جديد: ${record.patient_name} (${record.weight_kg} kg)`
     );
     await handleOpenPatient(record);
+  };
+
+  const handleImportPatientsCsv = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !session?.userId) return;
+    const uid = session.userId;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const text = String(ev.target?.result || '');
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length < 2) {
+        showToast('ملف المرضى فارغ.');
+        return;
+      }
+      let importedCount = 0;
+      const today = new Date().toISOString().slice(0, 10);
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+        if (cols[0]) {
+          const p: PatientInfo = {
+            fullName: cols[0],
+            mrn: cols[1] || '',
+            ward: cols[2] || 'PICU',
+            weightKg: parseFloat(cols[3]) || 10,
+            ageYears: cols[4] || '',
+            ageMonths: cols[5] || '',
+            ageDays: cols[6] || '',
+            ageValue: `${cols[4] || 0}:${cols[5] || 0}:${cols[6] || 0}`,
+            ageUnit: 'years',
+            baseDate: today,
+            defaultStartTime: '12:00',
+          };
+          const { record } = await savePatientToCloud(uid, p, []);
+          if (record) importedCount++;
+        }
+      }
+      await loadCloudData();
+      logActivity(session, 'IMPORT_PATIENTS_CSV', `استيراد ${importedCount} مريض من CSV`);
+      showToast(`تم استيراد ${importedCount} ملف مريض بنجاح!`);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   const handleForceUnlock = async (patientId: string) => {
@@ -416,7 +483,7 @@ export default function App() {
 
   const handleUpdateRegimenItem = (
     regimenId: string,
-    field: 'frequency' | 'startTime',
+    field: 'frequency' | 'startTime' | 'route',
     value: string
   ) => {
     if (isReadOnlyLock) return;
@@ -555,6 +622,22 @@ export default function App() {
       showToast(`تم حفظ "${newItem.genericName}" في قاعدة بيانات Supabase.`);
     } else {
       showToast(`تعذر الحفظ على Supabase: ${error}`);
+    }
+  };
+
+  const handleDeleteFormularyDrug = async (drugId: string) => {
+    const target = formulary.find((d) => d.id === drugId);
+    const { ok, error } = await deleteMedicationFromSupabase(drugId);
+    if (ok) {
+      setFormulary((prev) => prev.filter((d) => d.id !== drugId));
+      logActivity(
+        session,
+        'DELETE_MEDICATION',
+        `حذف دواء من القاعدة: ${target?.genericName || drugId}`
+      );
+      showToast(`تم حذف "${target?.genericName || drugId}" من قاعدة البيانات.`);
+    } else {
+      showToast(`تعذر الحذف من Supabase: ${error}`);
     }
   };
 
@@ -779,6 +862,7 @@ export default function App() {
                 onRefresh={loadCloudData}
                 onOpenPatient={handleOpenPatient}
                 onCreatePatient={handleCreateNewPatient}
+                onImportPatientsCsv={handleImportPatientsCsv}
                 onDeletePatient={handleDeleteSavedPatient}
                 onForceUnlock={handleForceUnlock}
                 onExportShiftCsv={handleExportShiftExcel}
@@ -831,6 +915,9 @@ export default function App() {
                 onFreqChange={(drugId, freq) =>
                   setSelectedFreqOverrideByDrug((prev) => ({ ...prev, [drugId]: freq }))
                 }
+                onRouteChange={(drugId, route) =>
+                  setSelectedRouteOverrideByDrug((prev) => ({ ...prev, [drugId]: route }))
+                }
                 onAddDrug={handleAddDrugToPatientSheet}
               />
             )}
@@ -856,6 +943,8 @@ export default function App() {
             {activeTab === 'labels' && activePatientId && (
               <ThermalLabelsView
                 stickers={allThermalStickers}
+                sharedPatients={sharedPatients}
+                formulary={formulary}
                 stickerSize={stickerSize}
                 lang={lang}
                 onStickerSizeChange={setStickerSize}
@@ -871,6 +960,7 @@ export default function App() {
                 onNewDrugFormChange={setNewDrugForm}
                 onAddNewDrug={handleAddNewFormularyDrug}
                 onSaveDrugEdit={handleSaveMasterDrugEdit}
+                onDeleteDrug={handleDeleteFormularyDrug}
                 onExportJson={handleExportMasterJson}
                 onImportFile={handleImportMasterFile}
               />
@@ -906,7 +996,7 @@ export default function App() {
 
         <InfusionPumpModal
           isOpen={isPumpModalOpen}
-          weightKg={patient.weightKg}
+          patient={patient}
           onClose={() => setIsPumpModalOpen(false)}
         />
       </Suspense>

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Activity, Clock, Droplets, Gauge, X } from 'lucide-react';
+import { Activity, Clock, Droplets, Gauge, Printer, X } from 'lucide-react';
+import type { PatientInfo } from '../types/pharmacy';
 import { calculateSyringePumpRate, type PumpRateUnit } from '../utils/clinicalSafety';
 
 interface InfusionPumpModalProps {
   isOpen: boolean;
-  weightKg: number | string;
+  patient: PatientInfo;
   onClose: () => void;
 }
 
@@ -91,6 +92,16 @@ const ICU_PUMP_PRESETS: PumpPreset[] = [
     diluent: 'NS / D5W',
   },
   {
+    id: 'precedex',
+    name: 'Dexmedetomidine',
+    amount: 200,
+    amountUnit: 'mcg',
+    totalMl: 50,
+    defaultRate: 0.5,
+    rateUnit: 'mcg/kg/hr',
+    diluent: '0.9% NS',
+  },
+  {
     id: 'insulin',
     name: 'Regular Insulin',
     amount: 50,
@@ -104,10 +115,11 @@ const ICU_PUMP_PRESETS: PumpPreset[] = [
 
 export function InfusionPumpModal({
   isOpen,
-  weightKg,
+  patient,
   onClose,
 }: InfusionPumpModalProps) {
   const [selectedPresetId, setSelectedPresetId] = useState<string>('norepi');
+  const [drugName, setDrugName] = useState<string>('Norepinephrine');
   const [drugAmount, setDrugAmount] = useState<number>(4);
   const [amountUnit, setAmountUnit] = useState<'mg' | 'mcg' | 'Units'>('mg');
   const [syringeTotalMl, setSyringeTotalMl] = useState<number>(50);
@@ -118,6 +130,7 @@ export function InfusionPumpModal({
 
   const applyPreset = (preset: PumpPreset) => {
     setSelectedPresetId(preset.id);
+    setDrugName(preset.name);
     setDrugAmount(preset.amount);
     setAmountUnit(preset.amountUnit);
     setSyringeTotalMl(preset.totalMl);
@@ -128,21 +141,25 @@ export function InfusionPumpModal({
   const result = useMemo(
     () =>
       calculateSyringePumpRate({
-        weightKg,
+        weightKg: patient.weightKg,
         drugAmountInSyringe: drugAmount,
         drugAmountUnit: amountUnit,
         syringeTotalMl,
         desiredDoseRate: desiredRate,
         rateUnit,
       }),
-    [weightKg, drugAmount, amountUnit, syringeTotalMl, desiredRate, rateUnit]
+    [patient.weightKg, drugAmount, amountUnit, syringeTotalMl, desiredRate, rateUnit]
   );
 
   if (!isOpen) return null;
 
+  const handlePrintPumpLabel = () => {
+    window.print();
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden animate-scale-in">
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden animate-scale-in max-h-[92vh] overflow-y-auto">
         <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-sky-950 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="bg-sky-500/20 border border-sky-400/30 p-2 rounded-xl">
@@ -153,7 +170,7 @@ export function InfusionPumpModal({
                 Syringe Pump Calculator (mL/hr)
               </h3>
               <p className="text-[11px] text-slate-300" dir="rtl">
-                حاسبة معدل المضخة الوريدية المستمرة لوزن المريض الحالي ({weightKg} كجم)
+                حاسبة معدل المضخة الوريدية المستمرة لوزن المريض الحالي ({patient.weightKg} كجم)
               </p>
             </div>
           </div>
@@ -299,16 +316,55 @@ export function InfusionPumpModal({
             </div>
           </div>
 
-          {activePreset && (
-            <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between">
-              <span>
-                Recommended Diluent: <strong>{activePreset.diluent}</strong>
-              </span>
-              <span className="font-mono text-[11px] text-slate-500">
-                Weight: {weightKg} kg
-              </span>
+          {/* Dedicated Printable Pump Label Preview */}
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            <div id="thermal-print-sheet" className="flex flex-col items-start">
+              <div
+                style={{ width: '60mm', minHeight: '40mm' }}
+                className="thermal-sticker-card border-2 border-slate-900 bg-white text-black font-sans px-3 py-2 flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-xs font-bold leading-none">
+                  <span>{patient.ward || 'ICU'}</span>
+                  <span className="font-mono font-extrabold">{patient.mrn || '—'}</span>
+                </div>
+                <div dir="rtl" className="text-center font-bold text-sm leading-tight mt-1 truncate">
+                  {patient.fullName || 'Patient Name'}
+                </div>
+                <div className="text-center font-extrabold text-sm leading-tight mt-0.5">
+                  <span className="inline-block border border-black px-1 text-[9px] mr-1">
+                    INFUSION
+                  </span>
+                  {drugName} — {result.rateMlPerHr} mL/hr
+                </div>
+                <div className="text-center font-semibold text-[11px] leading-tight">
+                  {drugAmount} {amountUnit} in {syringeTotalMl} mL ({result.syringeConcPerMl}{' '}
+                  {result.concUnitLabel})
+                </div>
+                <div className="flex items-center justify-between text-[10px] font-bold pt-1 font-mono">
+                  <span>
+                    {desiredRate} {rateUnit}
+                  </span>
+                  <span>{patient.weightKg} kg</span>
+                </div>
+              </div>
             </div>
-          )}
+
+            <div className="space-y-2 text-right">
+              {activePreset && (
+                <div className="text-xs text-slate-500">
+                  Diluent: <strong className="text-slate-800">{activePreset.diluent}</strong>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={handlePrintPumpLabel}
+                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center gap-2 cursor-pointer shadow-sm"
+              >
+                <Printer className="w-4 h-4 text-sky-400" />
+                <span>Print Pump Label</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

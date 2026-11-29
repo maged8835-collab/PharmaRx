@@ -318,6 +318,14 @@ export async function bulkUpsertMedicationsToSupabase(
   return { ok: !error, error: error?.message || null };
 }
 
+export async function deleteMedicationFromSupabase(
+  drugId: string
+): Promise<{ ok: boolean; error: string | null }> {
+  if (!supabase) return { ok: false, error: 'Supabase غير متصل.' };
+  const { error } = await supabase.from('medications').delete().eq('id', drugId);
+  return { ok: !error, error: error?.message || null };
+}
+
 export async function fetchSharedPatients(): Promise<SavedPatientRecord[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
