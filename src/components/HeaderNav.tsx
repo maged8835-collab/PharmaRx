@@ -3,6 +3,7 @@ import {
   Cloud,
   Database,
   FileSpreadsheet,
+  Languages,
   LogOut,
   Moon,
   Printer,
@@ -12,7 +13,7 @@ import {
   Syringe,
   Users,
 } from 'lucide-react';
-import type { ActiveTab, PharmacistSession } from '../types/pharmacy';
+import type { ActiveTab, PharmacistSession, UILang } from '../types/pharmacy';
 
 interface HeaderNavProps {
   formularyCount: number;
@@ -22,9 +23,11 @@ interface HeaderNavProps {
   activeTab: ActiveTab;
   hasActivePatient: boolean;
   isDark: boolean;
+  lang: UILang;
   session: PharmacistSession;
   onTabChange: (tab: ActiveTab) => void;
   onToggleTheme: () => void;
+  onToggleLang: () => void;
   onLogout: () => void;
 }
 
@@ -36,42 +39,46 @@ export function HeaderNav({
   activeTab,
   hasActivePatient,
   isDark,
+  lang,
   session,
   onTabChange,
   onToggleTheme,
+  onToggleLang,
   onLogout,
 }: HeaderNavProps) {
+  const isAr = lang === 'ar';
+
   const tabs: Array<{
     id: ActiveTab;
     label: string;
     icon: typeof Sparkles;
     count?: number;
   }> = [
-    { id: 'patients', label: 'Patients', icon: Users },
+    { id: 'patients', label: isAr ? 'المرضى' : 'Patients', icon: Users },
     ...(hasActivePatient
       ? [
           {
             id: 'regimen' as ActiveTab,
-            label: 'Patient Sheet',
+            label: isAr ? 'شيت المريض' : 'Patient Sheet',
             icon: FileSpreadsheet,
             count: regimenCount,
           },
           {
             id: 'autofill' as ActiveTab,
-            label: 'Add Meds',
+            label: isAr ? 'إضافة أدوية' : 'Add Meds',
             icon: Sparkles,
             count: autoFilledCount,
           },
           {
             id: 'labels' as ActiveTab,
-            label: 'Labels',
+            label: isAr ? 'الملصقات' : 'Labels',
             icon: Printer,
             count: stickersCount,
           },
         ]
       : []),
-    { id: 'config', label: 'Standards', icon: Database },
-    { id: 'references', label: 'References', icon: BookOpen },
+    { id: 'config', label: isAr ? 'المعايير' : 'Standards', icon: Database },
+    { id: 'references', label: isAr ? 'المراجع' : 'References', icon: BookOpen },
     ...(session.role === 'Admin'
       ? [{ id: 'admin' as ActiveTab, label: 'Admin', icon: Shield }]
       : []),
@@ -84,7 +91,7 @@ export function HeaderNav({
 
   return (
     <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_12px_rgba(15,23,42,0.04)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 shrink-0">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500 to-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20">
             <Syringe className="w-5 h-5" />
@@ -99,7 +106,7 @@ export function HeaderNav({
               </span>
             </div>
             <p className="hidden md:block text-[11px] text-slate-500 font-medium" dir="rtl">
-              منصة الجرعات والتحضير الوريدي للأطفال
+              {isAr ? 'منصة الجرعات والتحضير الوريدي للأطفال' : 'Pediatric IV Clinical Pharmacy'}
             </p>
           </div>
         </div>
@@ -140,11 +147,20 @@ export function HeaderNav({
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={onToggleLang}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/70 text-[11px] font-extrabold flex items-center gap-1 transition-colors cursor-pointer"
+            title="Switch Language (AR / EN)"
+          >
+            <Languages className="w-3.5 h-3.5 text-sky-600" />
+            <span>{isAr ? 'EN' : 'AR'}</span>
+          </button>
+
           <button
             onClick={onToggleTheme}
             className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200/70 transition-colors cursor-pointer"
-            title={isDark ? 'الوضع النهاري (Light Mode)' : 'الوضع الليلي (Night Mode)'}
+            title={isDark ? 'Light Mode' : 'Night Mode'}
           >
             {isDark ? (
               <Sun className="w-4 h-4 text-amber-400" />
@@ -153,7 +169,7 @@ export function HeaderNav({
             )}
           </button>
 
-          <div className="hidden sm:flex items-center gap-2.5 bg-slate-50 border border-slate-200/80 pl-1.5 pr-3 py-1 rounded-full">
+          <div className="hidden sm:flex items-center gap-2 bg-slate-50 border border-slate-200/80 pl-1.5 pr-2.5 py-1 rounded-full">
             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-800 to-slate-900 text-white text-[11px] font-extrabold flex items-center justify-center">
               {initials || 'Rx'}
             </div>
@@ -172,10 +188,10 @@ export function HeaderNav({
           <button
             onClick={onLogout}
             className="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-transparent hover:border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-            title="تسجيل الخروج"
+            title={isAr ? 'تسجيل الخروج' : 'Sign Out'}
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">خروج</span>
+            <span className="hidden sm:inline">{isAr ? 'خروج' : 'Logout'}</span>
           </button>
         </div>
       </div>

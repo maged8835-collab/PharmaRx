@@ -3,46 +3,71 @@ import {
   AlertOctagon,
   AlertTriangle,
   Beaker,
+  Check,
   Clock,
   FileSpreadsheet,
   Plus,
   Printer,
+  Search,
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import type { ComputedRegimenItem, FrequencyKey, PatientInfo } from '../types/pharmacy';
-import { FREQUENCY_CONFIG } from '../utils/calculations';
+import type {
+  AutoFilledDrug,
+  ComputedRegimenItem,
+  FormularyDrug,
+  FrequencyKey,
+  PatientInfo,
+  UILang,
+} from '../types/pharmacy';
+import {
+  computeAutoFilledDrug,
+  FREQUENCY_CONFIG,
+  sanitizeWeightKg,
+} from '../utils/calculations';
 import {
   calculateDrawUpVolume,
   checkRegimenCompatibility,
   getPatientClinicalAlerts,
 } from '../utils/clinicalSafety';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface PatientRegimenSheetProps {
   patient: PatientInfo;
+  formulary: FormularyDrug[];
   computedRegimen: ComputedRegimenItem[];
   stickersCount: number;
   isReadOnly?: boolean;
+  lang: UILang;
   onGoToAutoFill: () => void;
   onExportCsv: () => void;
   onGoToLabels: () => void;
+  onQuickAddDrug: (drug: AutoFilledDrug) => void;
+  onToggleSlotPrepared: (regimenId: string, slotIndex: number) => void;
   onUpdateItem: (regimenId: string, field: 'frequency' | 'startTime', value: string) => void;
   onRemoveItem: (regimenId: string) => void;
 }
 
 export function PatientRegimenSheet({
   patient,
+  formulary,
   computedRegimen,
   stickersCount,
   isReadOnly = false,
+  lang,
   onGoToAutoFill,
   onExportCsv,
   onGoToLabels,
+  onQuickAddDrug,
+  onToggleSlotPrepared,
   onUpdateItem,
   onRemoveItem,
 }: PatientRegimenSheetProps) {
+  const isAr = lang === 'ar';
   const [openDrawHelperId, setOpenDrawHelperId] = useState<string | null>(null);
   const [stockConcByRegimen, setStockConcByRegimen] = useState<Record<string, string>>({});
+  const [quickQuery, setQuickQuery] = useState('');
+  const [pendingRemoveItem, setPendingRemoveItem] = useState<ComputedRegimenItem | null>(null);
 
   const compatibilityAlerts = useMemo(
     () => checkRegimenCompatibility(computedRegimen),
@@ -54,52 +79,125 @@ export function PatientRegimenSheet({
     [patient, computedRegimen]
   );
 
+  const quickSearchResults = useMemo(() => {
+    const q = quickQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const w = sanitizeWeightKg(patient.weightKg);
+    return formulary
+      .filter((d) => d.genericName.toLowerCase().includes(q))
+      .slice(0, 6)
+      .map((d) => computeAutoFilledDrug(d, w));
+  }, [quickQuery, formulary, patient.weightKg]);
+
   return (
     <div className="space-y-5">
-      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-            <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
-            <span>
-              Patient Active Medication Sheet —{' '}
-              <span className="text-sky-800">{patient.fullName || 'Unnamed Patient'}</span>
-            </span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            MRN: <strong className="font-mono">{patient.mrn || '—'}</strong> | Ward:{' '}
-            <strong>{patient.ward || '—'}</strong> | Weight:{' '}
-            <strong className="font-mono">{patient.weightKg} kg</strong> | Total 24h Stickers:{' '}
-            <strong className="font-mono">{stickersCount}</strong>
-          </p>
+      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+              <span>
+                {isAr ? 'شيت العلاجات النشطة — ' : 'Patient Active Medication Sheet — '}
+                <span className="text-sky-800">{patient.fullName || 'Unnamed Patient'}</span>
+              </span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              MRN: <strong className="font-mono">{patient.mrn || '—'}</strong> | Ward:{' '}
+              <strong>{patient.ward || '—'}</strong> | Weight:{' '}
+              <strong className="font-mono">{patient.weightKg} kg</strong> | Total 24h Stickers:{' '}
+              <strong className="font-mono">{stickersCount}</strong>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={onGoToAutoFill}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isAr ? 'جدول كل الأدوية' : 'All Meds Table'}</span>
+            </button>
+
+            <button
+              onClick={onExportCsv}
+              disabled={computedRegimen.length === 0}
+              className="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>{isAr ? 'تصدير Excel (.CSV)' : 'Export Excel (.CSV)'}</span>
+            </button>
+
+            <button
+              onClick={onGoToLabels}
+              disabled={computedRegimen.length === 0}
+              className="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>
+                {isAr ? `طباعة الملصقات (${stickersCount})` : `Print Labels (${stickersCount})`}
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={onGoToAutoFill}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add More Drugs</span>
-          </button>
+        {/* Inline Quick-Add Medication Search */}
+        {!isReadOnly && (
+          <div className="relative pt-3 border-t border-slate-100">
+            <div className="relative">
+              <Search className="w-4 h-4 text-sky-600 absolute left-3.5 top-3" />
+              <input
+                type="text"
+                value={quickQuery}
+                onChange={(e) => setQuickQuery(e.target.value)}
+                placeholder={
+                  isAr
+                    ? 'إضافة سريعة: اكتب اسم المادة الفعالة (مثال: Vancomycin, Meropenem, Furosemide)...'
+                    : 'Quick add by Active Ingredient (e.g. Vancomycin, Meropenem)...'
+                }
+                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm font-semibold bg-sky-50/50 border border-sky-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+              />
+            </div>
 
-          <button
-            onClick={onExportCsv}
-            disabled={computedRegimen.length === 0}
-            className="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Export Patient Excel Sheet (.CSV)</span>
-          </button>
+            {quickSearchResults.length > 0 && (
+              <div className="mt-2 bg-white border border-slate-200 rounded-2xl shadow-lg divide-y divide-slate-100 overflow-hidden animate-fade-in-up">
+                {quickSearchResults.map((drug) => (
+                  <div
+                    key={drug.id}
+                    className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 hover:bg-sky-50/50"
+                  >
+                    <div>
+                      <div className="font-extrabold text-xs sm:text-sm text-slate-900 flex items-center gap-2">
+                        <span>{drug.genericName}</span>
+                        {drug.highAlert && (
+                          <span className="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full font-extrabold">
+                            HIGH-ALERT
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        {drug.finalDoseMg} {drug.doseUnit} ({drug.effectiveDosePerKg}{' '}
+                        {drug.doseUnit}/kg) → <strong className="text-sky-700">{drug.finalVolumeMl} mL</strong> •{' '}
+                        {drug.activeFrequency} {drug.route}
+                      </div>
+                    </div>
 
-          <button
-            onClick={onGoToLabels}
-            disabled={computedRegimen.length === 0}
-            className="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print Thermal Labels ({stickersCount})</span>
-          </button>
-        </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onQuickAddDrug(drug);
+                        setQuickQuery('');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'إضافة للشيت' : 'Add'}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* IV Y-Site Compatibility & Clinical Guardrails */}
@@ -163,15 +261,17 @@ export function PatientRegimenSheet({
       )}
 
       {computedRegimen.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-          <p className="text-slate-500 font-semibold">
-            No medications added to this patient&apos;s sheet yet.
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center space-y-3">
+          <p className="text-slate-500 font-semibold text-sm" dir="rtl">
+            {isAr
+              ? 'لا توجد علاجات مضافة لهذا المريض بعد. استخدم شريط الإضافة السريعة بالأعلى أو افتح جدول كل الأدوية.'
+              : "No medications added to this patient's sheet yet."}
           </p>
           <button
             onClick={onGoToAutoFill}
-            className="px-4 py-2 bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+            className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer"
           >
-            Go to All Drugs Auto-Fill Table
+            {isAr ? 'فتح جدول كل الأدوية' : 'Go to All Drugs Auto-Fill Table'}
           </button>
         </div>
       ) : (
@@ -184,6 +284,7 @@ export function PatientRegimenSheet({
               stockConc,
               item.finalVolumeMl
             );
+            const preparedSet = new Set(item.preparedSlots || []);
 
             return (
               <div
@@ -248,14 +349,14 @@ export function PatientRegimenSheet({
                       title="Stock Vial Draw-Up & Dilution Helper"
                     >
                       <Beaker className="w-3.5 h-3.5" />
-                      <span>السحب</span>
+                      <span>{isAr ? 'السحب' : 'Draw'}</span>
                     </button>
 
                     {!isReadOnly && (
                       <button
-                        onClick={() => onRemoveItem(item.regimenId)}
+                        onClick={() => setPendingRemoveItem(item)}
                         className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer"
-                        title="Remove from patient sheet"
+                        title={isAr ? 'حذف الدواء من الشيت' : 'Remove from patient sheet'}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -283,7 +384,10 @@ export function PatientRegimenSheet({
                         className="w-20 px-2 py-1 text-xs font-mono font-black bg-white border border-indigo-400 rounded-lg text-indigo-950"
                       />
                     </div>
-                    <div className="text-xs font-bold text-indigo-950 flex flex-wrap items-center gap-2" dir="rtl">
+                    <div
+                      className="text-xs font-bold text-indigo-950 flex flex-wrap items-center gap-2"
+                      dir="rtl"
+                    >
                       <span>
                         اسحب من الدواء:{' '}
                         <strong className="font-mono text-sm text-sky-800">
@@ -348,25 +452,45 @@ export function PatientRegimenSheet({
                   </div>
 
                   <div className="md:col-span-8">
-                    <div className="text-[10px] font-bold text-slate-500 uppercase mb-1.5 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-sky-600" />
-                      <span>
-                        Auto-Generated 24h Administration Schedule ({item.scheduleSlots.length}{' '}
-                        Stickers):
+                    <div className="text-[10px] font-bold text-slate-500 uppercase mb-1.5 flex items-center justify-between gap-2 flex-wrap">
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-sky-600" />
+                        <span>
+                          24h Schedule ({preparedSet.size}/{item.scheduleSlots.length} Prepared)
+                        </span>
+                      </span>
+                      <span className="text-[10px] text-slate-400 normal-case" dir="rtl">
+                        اضغط على الجرعة لتعليمها كـ &quot;تم التحضير ✓&quot;
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {item.scheduleSlots.map((slot) => (
-                        <div
-                          key={slot.index}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold font-mono flex items-center gap-2 tabular-nums"
-                        >
-                          <span className="text-sky-300">#{slot.index}</span>
-                          <span>{slot.timeStr}</span>
-                          <span className="text-slate-400">|</span>
-                          <span className="text-amber-300">{slot.dateStr}</span>
-                        </div>
-                      ))}
+                      {item.scheduleSlots.map((slot) => {
+                        const isPrepared = preparedSet.has(slot.index);
+                        return (
+                          <button
+                            key={slot.index}
+                            type="button"
+                            disabled={isReadOnly}
+                            onClick={() => onToggleSlotPrepared(item.regimenId, slot.index)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold font-mono flex items-center gap-2 tabular-nums transition-all cursor-pointer disabled:cursor-not-allowed ${
+                              isPrepared
+                                ? 'bg-emerald-600 text-white shadow-xs ring-2 ring-emerald-300/60'
+                                : 'bg-slate-900 text-white hover:bg-slate-800'
+                            }`}
+                          >
+                            {isPrepared ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-100" />
+                            ) : (
+                              <span className="text-sky-300">#{slot.index}</span>
+                            )}
+                            <span>{slot.timeStr}</span>
+                            <span className="opacity-50">|</span>
+                            <span className={isPrepared ? 'text-emerald-100' : 'text-amber-300'}>
+                              {slot.dateStr}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -375,6 +499,25 @@ export function PatientRegimenSheet({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingRemoveItem)}
+        title={isAr ? 'تأكيد حذف الدواء' : 'Confirm Remove Medication'}
+        message={
+          isAr
+            ? `هل تريد حذف "${pendingRemoveItem?.genericName}" من شيت المريض الحالي؟`
+            : `Remove "${pendingRemoveItem?.genericName}" from this patient's sheet?`
+        }
+        confirmLabel={isAr ? 'حذف الدواء' : 'Remove'}
+        cancelLabel={isAr ? 'إلغاء' : 'Cancel'}
+        onCancel={() => setPendingRemoveItem(null)}
+        onConfirm={() => {
+          if (pendingRemoveItem) {
+            onRemoveItem(pendingRemoveItem.regimenId);
+            setPendingRemoveItem(null);
+          }
+        }}
+      />
     </div>
   );
 }

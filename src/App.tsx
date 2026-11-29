@@ -15,6 +15,8 @@ import type {
   RegimenItem,
   SavedPatientRecord,
   StickerSize,
+  SyncStatus,
+  UILang,
 } from './types/pharmacy';
 import {
   buildPatientRegimenCsv,
@@ -115,6 +117,25 @@ export default function App() {
     }
   }, [isDark]);
 
+  const [lang, setLang] = useState<UILang>(() => {
+    try {
+      return localStorage.getItem('pediasurgrx_lang_v1') === 'en' ? 'en' : 'ar';
+    } catch {
+      return 'ar';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pediasurgrx_lang_v1', lang);
+    } catch {
+      // Ignore storage error
+    }
+  }, [lang]);
+
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+
   const [session, setSession] = useState<PharmacistSession | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
@@ -177,16 +198,23 @@ export default function App() {
   // Debounced auto-save for the pharmacist holding the lock
   useEffect(() => {
     if (!activePatientId || isReadOnlyLock || !autoSaveReadyRef.current) return;
+    setSyncStatus('saving');
     const timer = setTimeout(async () => {
-      const { record } = await updatePatientInCloud(
+      const { record, error } = await updatePatientInCloud(
         activePatientId,
         patient,
         patientRegimen
       );
-      if (record) {
+      if (record && !error) {
         setSharedPatients((prev) =>
           prev.map((p) => (p.id === record.id ? record : p))
         );
+        setSyncStatus('saved');
+        setLastSavedAt(
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        );
+      } else {
+        setSyncStatus('error');
       }
     }, 900);
     return () => clearTimeout(timer);
@@ -402,6 +430,19 @@ export default function App() {
     setPatientRegimen((prev) => prev.filter((item) => item.regimenId !== regimenId));
   };
 
+  const handleToggleSlotPrepared = (regimenId: string, slotIndex: number) => {
+    if (isReadOnlyLock) return;
+    setPatientRegimen((prev) =>
+      prev.map((item) => {
+        if (item.regimenId !== regimenId) return item;
+        const current = new Set(item.preparedSlots || []);
+        if (current.has(slotIndex)) current.delete(slotIndex);
+        else current.add(slotIndex);
+        return { ...item, preparedSlots: Array.from(current).sort((a, b) => a - b) };
+      })
+    );
+  };
+
   const handleExportPatientExcel = () => {
     const csvContent = buildPatientRegimenCsv(computedPatientRegimen, patient);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -582,6 +623,7 @@ export default function App() {
   const handleSaveToCloud = async () => {
     if (!activePatientId || isReadOnlyLock) return;
     setIsSavingCloud(true);
+    setSyncStatus('saving');
     const { record, error } = await updatePatientInCloud(
       activePatientId,
       patient,
@@ -589,9 +631,14 @@ export default function App() {
     );
     setIsSavingCloud(false);
     if (error || !record) {
+      setSyncStatus('error');
       showToast(`تعذر الحفظ السحابي: ${error}`);
       return;
     }
+    setSyncStatus('saved');
+    setLastSavedAt(
+      new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    );
     setSharedPatients((prev) =>
       prev.map((p) => (p.id === record.id ? record : p))
     );
@@ -646,9 +693,11 @@ export default function App() {
         activeTab={activeTab}
         hasActivePatient={Boolean(activePatientId)}
         isDark={isDark}
+        lang={lang}
         session={session}
         onTabChange={handleTabChange}
         onToggleTheme={() => setIsDark((prev) => !prev)}
+        onToggleLang={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
         onLogout={handleLogout}
       />
 
@@ -666,6 +715,9 @@ export default function App() {
           isReadOnly={isReadOnlyLock}
           lockedByName={lockedByName}
           isSavingCloud={isSavingCloud}
+          syncStatus={syncStatus}
+          lastSavedAt={lastSavedAt}
+          lang={lang}
           onChange={setPatient}
           onBackToPatients={handleBackToPatients}
           onOpenPumpCalc={() => setIsPumpModalOpen(true)}
@@ -723,6 +775,7 @@ export default function App() {
                 currentUserId={session.userId}
                 isAdmin={session.role === 'Admin'}
                 isLoading={isLoadingFormulary}
+                lang={lang}
                 onRefresh={loadCloudData}
                 onOpenPatient={handleOpenPatient}
                 onCreatePatient={handleCreateNewPatient}
@@ -745,6 +798,7 @@ export default function App() {
                 weightKg={patient.weightKg}
                 addedFeedbackId={addedFeedbackId}
                 isReadOnly={isReadOnlyLock}
+                lang={lang}
                 onSearchChange={setSearchQuery}
                 onCategoryChange={setSelectedCategory}
                 onToggleSelectedOnly={() => setShowSelectedOnly((prev) => !prev)}
@@ -784,12 +838,16 @@ export default function App() {
             {activeTab === 'regimen' && activePatientId && (
               <PatientRegimenSheet
                 patient={patient}
+                formulary={formulary}
                 computedRegimen={computedPatientRegimen}
                 stickersCount={allThermalStickers.length}
                 isReadOnly={isReadOnlyLock}
+                lang={lang}
                 onGoToAutoFill={() => setActiveTab('autofill')}
                 onExportCsv={handleExportPatientExcel}
                 onGoToLabels={() => setActiveTab('labels')}
+                onQuickAddDrug={handleAddDrugToPatientSheet}
+                onToggleSlotPrepared={handleToggleSlotPrepared}
                 onUpdateItem={handleUpdateRegimenItem}
                 onRemoveItem={handleRemoveRegimenItem}
               />

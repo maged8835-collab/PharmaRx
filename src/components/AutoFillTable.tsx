@@ -1,15 +1,17 @@
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
   Check,
+  ChevronDown,
   Filter,
   Plus,
   Search,
   Sparkles,
   X,
 } from 'lucide-react';
-import type { AutoFilledDrug, FormularyDrug, FrequencyKey } from '../types/pharmacy';
+import type { AutoFilledDrug, FormularyDrug, FrequencyKey, UILang } from '../types/pharmacy';
 import { FREQUENCY_CONFIG } from '../utils/calculations';
 
 interface AutoFillTableProps {
@@ -24,6 +26,7 @@ interface AutoFillTableProps {
   weightKg: number | string;
   addedFeedbackId: string | null;
   isReadOnly?: boolean;
+  lang: UILang;
   onSearchChange: (q: string) => void;
   onCategoryChange: (cat: string) => void;
   onToggleSelectedOnly: () => void;
@@ -35,6 +38,8 @@ interface AutoFillTableProps {
   onFreqChange: (drugId: string, freq: FrequencyKey) => void;
   onAddDrug: (drug: AutoFilledDrug) => void;
 }
+
+const PAGE_SIZE = 25;
 
 export function AutoFillTable({
   formulary,
@@ -48,6 +53,7 @@ export function AutoFillTable({
   weightKg,
   addedFeedbackId,
   isReadOnly = false,
+  lang,
   onSearchChange,
   onCategoryChange,
   onToggleSelectedOnly,
@@ -59,18 +65,32 @@ export function AutoFillTable({
   onFreqChange,
   onAddDrug,
 }: AutoFillTableProps) {
+  const isAr = lang === 'ar';
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, selectedCategory, showSelectedOnly]);
+
+  const visibleDrugs = autoFilledDrugs.slice(0, visibleCount);
+  const remaining = Math.max(0, autoFilledDrugs.length - visibleDrugs.length);
+
   return (
     <div className="space-y-4">
-      {/* Search & Filter Card */}
-      <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] space-y-3.5">
+      {/* Sticky Search & Filter Card */}
+      <div className="sticky top-[68px] z-20 bg-white/95 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-[0_4px_20px_rgba(15,23,42,0.06)] space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[260px]">
+          <div className="relative flex-1 min-w-[240px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="ابحث بالمادة الفعالة (Vancomycin, Meropenem, Furosemide, Ketorolac)..."
+              placeholder={
+                isAr
+                  ? 'ابحث بالمادة الفعالة (Vancomycin, Meropenem, Furosemide)...'
+                  : 'Search Active Ingredient...'
+              }
               className="w-full pl-10 pr-9 py-2.5 text-sm bg-slate-50/80 border border-slate-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-sky-500/25 focus:border-sky-500 outline-none transition-all"
             />
             {searchQuery && (
@@ -93,7 +113,9 @@ export function AutoFillTable({
               }`}
             >
               <Filter className="w-3.5 h-3.5" />
-              <span>Selected ({regimenCount})</span>
+              <span>
+                {isAr ? `المختارة (${regimenCount})` : `Selected (${regimenCount})`}
+              </span>
             </button>
 
             <button
@@ -101,7 +123,7 @@ export function AutoFillTable({
               className="px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1.5 shadow-sm transition-all hover:-translate-y-0.5 cursor-pointer"
             >
               <Plus className="w-4 h-4 text-sky-400" />
-              <span>Add Custom Drug</span>
+              <span>{isAr ? 'دواء جديد' : 'Add Custom Drug'}</span>
             </button>
           </div>
         </div>
@@ -143,8 +165,10 @@ export function AutoFillTable({
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-sky-600 shrink-0" />
           <span>
-            Showing <strong className="text-slate-800">{autoFilledDrugs.length}</strong>{' '}
-            medications auto-calculated for{' '}
+            {isAr ? 'عرض' : 'Showing'}{' '}
+            <strong className="text-slate-800">{visibleDrugs.length}</strong> /{' '}
+            <strong className="text-slate-800">{autoFilledDrugs.length}</strong>{' '}
+            {isAr ? 'دواء محسوب لوزن' : 'medications for'}{' '}
             <strong className="text-sky-700 font-mono">{weightKg} kg</strong>
           </span>
         </div>
@@ -152,13 +176,133 @@ export function AutoFillTable({
           onClick={onOpenRegimenTab}
           className="inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-700 hover:text-sky-900 bg-sky-50 hover:bg-sky-100 border border-sky-200/80 px-3.5 py-1.5 rounded-full transition-colors cursor-pointer"
         >
-          <span>Open Patient Sheet ({regimenCount})</span>
+          <span>
+            {isAr ? `فتح شيت المريض (${regimenCount})` : `Open Patient Sheet (${regimenCount})`}
+          </span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* Modern Data Grid */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_2px_20px_rgba(15,23,42,0.04)] overflow-hidden">
+      {/* Tablet / Mobile Cards View (< lg) */}
+      <div className="lg:hidden space-y-3">
+        {visibleDrugs.map((drug) => {
+          const isJustAdded = addedFeedbackId === drug.id;
+          const alreadyInSheet = regimenDrugIds.has(drug.id);
+          const isModified =
+            drug.effectiveDosePerKg !== drug.activePreset.doseMgPerKg ||
+            drug.effectiveFinalConc !== drug.finalConcMgMl ||
+            drug.activeFrequency !== drug.activePreset.frequency;
+
+          return (
+            <div
+              key={drug.id}
+              className={`bg-white rounded-3xl border p-4 space-y-3 shadow-2xs ${
+                drug.highAlert ? 'border-rose-200 bg-rose-50/15' : 'border-slate-200/80'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-extrabold text-slate-900 text-base">
+                      {drug.genericName}
+                    </span>
+                    {drug.highAlert && (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full">
+                        <AlertTriangle className="w-3 h-3" />
+                        HIGH-ALERT
+                      </span>
+                    )}
+                    {isModified && (
+                      <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
+                        Modified
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {drug.category} • {drug.route} • {drug.activeFrequency}
+                  </div>
+                </div>
+
+                <div className="bg-sky-50 border border-sky-200 rounded-2xl px-3 py-1.5 text-center shrink-0">
+                  <div className="text-lg font-black font-mono text-sky-800 leading-none">
+                    {drug.finalVolumeMl}
+                  </div>
+                  <div className="text-[10px] font-bold text-sky-600">mL</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <select
+                  value={drug.activePreset.id}
+                  onChange={(e) => onSelectPreset(drug, e.target.value)}
+                  className="col-span-2 p-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl"
+                >
+                  {drug.presets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+
+                <label className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                  <span className="text-[11px] text-slate-500 font-bold">{drug.doseUnit}/kg</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={drug.effectiveDosePerKg}
+                    onChange={(e) => onInlineDoseChange(drug.id, e.target.value)}
+                    className="w-14 text-right font-mono font-bold bg-transparent outline-none"
+                  />
+                </label>
+
+                <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 font-mono">
+                  <span className="text-[11px] text-slate-500 font-sans font-bold">Dose</span>
+                  <span className="font-extrabold text-slate-900">
+                    {drug.finalDoseMg} {drug.doseUnit}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-slate-500 truncate">
+                  {drug.prepInstructions}
+                </span>
+
+                <button
+                  onClick={() => onAddDrug(drug)}
+                  disabled={isReadOnly}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold shrink-0 flex items-center gap-1 ${
+                    isReadOnly
+                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                      : isJustAdded
+                        ? 'bg-emerald-600 text-white'
+                        : alreadyInSheet
+                          ? 'bg-sky-700 text-white'
+                          : 'bg-sky-600 text-white'
+                  }`}
+                >
+                  {isJustAdded ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  <span>
+                    {isReadOnly
+                      ? 'Locked'
+                      : isJustAdded
+                        ? 'Added'
+                        : alreadyInSheet
+                          ? 'Add Again'
+                          : isAr
+                            ? 'إضافة'
+                            : 'Add'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Data Grid (>= lg) */}
+      <div className="hidden lg:block bg-white rounded-3xl border border-slate-200/80 shadow-[0_2px_20px_rgba(15,23,42,0.04)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -173,9 +317,13 @@ export function AutoFillTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {autoFilledDrugs.map((drug) => {
+              {visibleDrugs.map((drug) => {
                 const isJustAdded = addedFeedbackId === drug.id;
                 const alreadyInSheet = regimenDrugIds.has(drug.id);
+                const isModified =
+                  drug.effectiveDosePerKg !== drug.activePreset.doseMgPerKg ||
+                  drug.effectiveFinalConc !== drug.finalConcMgMl ||
+                  drug.activeFrequency !== drug.activePreset.frequency;
 
                 return (
                   <tr
@@ -193,6 +341,11 @@ export function AutoFillTable({
                           <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded-full">
                             <AlertTriangle className="w-3 h-3" />
                             HIGH-ALERT
+                          </span>
+                        )}
+                        {isModified && (
+                          <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
+                            Modified
                           </span>
                         )}
                       </div>
@@ -233,7 +386,10 @@ export function AutoFillTable({
                           />
                         </label>
                         <span className="text-slate-400 font-mono">
-                          Max: <strong className="text-slate-600">{drug.activePreset.maxSingleMg} {drug.doseUnit}</strong>
+                          Max:{' '}
+                          <strong className="text-slate-600">
+                            {drug.activePreset.maxSingleMg} {drug.doseUnit}
+                          </strong>
                         </span>
                       </div>
                     </td>
@@ -332,7 +488,7 @@ export function AutoFillTable({
                         ) : (
                           <>
                             <Plus className="w-3.5 h-3.5" />
-                            <span>{isReadOnly ? 'Locked' : 'Add'}</span>
+                            <span>{isReadOnly ? 'Locked' : isAr ? 'إضافة' : 'Add'}</span>
                           </>
                         )}
                       </button>
@@ -349,6 +505,32 @@ export function AutoFillTable({
           </table>
         </div>
       </div>
+
+      {/* Pagination / Load More Controls */}
+      {remaining > 0 && (
+        <div className="flex items-center justify-center gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+            className="px-5 py-2.5 rounded-2xl bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 text-xs font-extrabold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <ChevronDown className="w-4 h-4" />
+            <span>
+              {isAr
+                ? `عرض ${Math.min(PAGE_SIZE, remaining)} دواء إضافي (${remaining} متبقي)`
+                : `Load ${Math.min(PAGE_SIZE, remaining)} more (${remaining} left)`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setVisibleCount(autoFilledDrugs.length)}
+            className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+          >
+            {isAr ? 'عرض الكل' : 'Show All'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -14,13 +14,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { AgeUnit, PatientInfo, SavedPatientRecord } from '../types/pharmacy';
+import type { AgeUnit, PatientInfo, SavedPatientRecord, UILang } from '../types/pharmacy';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface PatientsBoardProps {
   patients: SavedPatientRecord[];
   currentUserId?: string;
   isAdmin: boolean;
   isLoading: boolean;
+  lang: UILang;
   onRefresh: () => void;
   onOpenPatient: (record: SavedPatientRecord) => void;
   onCreatePatient: (patient: PatientInfo) => Promise<void>;
@@ -46,6 +48,7 @@ export function PatientsBoard({
   currentUserId,
   isAdmin,
   isLoading,
+  lang,
   onRefresh,
   onOpenPatient,
   onCreatePatient,
@@ -53,10 +56,14 @@ export function PatientsBoard({
   onForceUnlock,
   onExportShiftCsv,
 }: PatientsBoardProps) {
+  const isAr = lang === 'ar';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWard, setSelectedWard] = useState('All');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [pendingDeletePatient, setPendingDeletePatient] = useState<SavedPatientRecord | null>(
+    null
+  );
 
   const [newForm, setNewForm] = useState<PatientInfo>({
     fullName: '',
@@ -325,9 +332,9 @@ export function PatientsBoard({
 
                   {(isAdmin || rec.user_id === currentUserId) && !lockedByOther && (
                     <button
-                      onClick={() => onDeletePatient(rec.id)}
+                      onClick={() => setPendingDeletePatient(rec)}
                       className="p-2.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/70 cursor-pointer transition-colors"
-                      title="حذف ملف المريض"
+                      title={isAr ? 'حذف ملف المريض' : 'Delete patient'}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -475,6 +482,25 @@ export function PatientsBoard({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDeletePatient)}
+        title={isAr ? 'تأكيد حذف ملف المريض' : 'Confirm Delete Patient'}
+        message={
+          isAr
+            ? `هل أنت متأكد من حذف ملف المريض "${pendingDeletePatient?.patient_name}" نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`
+            : `Delete "${pendingDeletePatient?.patient_name}" permanently?`
+        }
+        confirmLabel={isAr ? 'نعم، احذف الملف' : 'Delete'}
+        cancelLabel={isAr ? 'إلغاء' : 'Cancel'}
+        onCancel={() => setPendingDeletePatient(null)}
+        onConfirm={() => {
+          if (pendingDeletePatient) {
+            onDeletePatient(pendingDeletePatient.id);
+            setPendingDeletePatient(null);
+          }
+        }}
+      />
     </div>
   );
 }

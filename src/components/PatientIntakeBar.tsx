@@ -1,5 +1,5 @@
-import { AlertTriangle, ArrowRight, CloudUpload, Gauge, Lock, User } from 'lucide-react';
-import type { AgeUnit, PatientInfo } from '../types/pharmacy';
+import { AlertTriangle, ArrowRight, CheckCircle2, CloudUpload, Gauge, Loader2, Lock, User } from 'lucide-react';
+import type { AgeUnit, PatientInfo, SyncStatus, UILang } from '../types/pharmacy';
 import { isNeonatePatient } from '../utils/clinicalSafety';
 
 interface PatientIntakeBarProps {
@@ -8,6 +8,9 @@ interface PatientIntakeBarProps {
   isReadOnly: boolean;
   lockedByName: string;
   isSavingCloud: boolean;
+  syncStatus: SyncStatus;
+  lastSavedAt: string | null;
+  lang: UILang;
   onChange: (updated: PatientInfo) => void;
   onBackToPatients: () => void;
   onOpenPumpCalc: () => void;
@@ -20,12 +23,16 @@ export function PatientIntakeBar({
   isReadOnly,
   lockedByName,
   isSavingCloud,
+  syncStatus,
+  lastSavedAt,
+  lang,
   onChange,
   onBackToPatients,
   onOpenPumpCalc,
   onSaveToCloud,
 }: PatientIntakeBarProps) {
   const neonate = isNeonatePatient(patient);
+  const isAr = lang === 'ar';
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-3">
@@ -75,6 +82,25 @@ export function PatientIntakeBar({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {!isReadOnly && syncStatus === 'saving' && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>{isAr ? 'جاري الحفظ...' : 'Saving...'}</span>
+              </span>
+            )}
+            {!isReadOnly && syncStatus === 'saved' && lastSavedAt && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>{isAr ? `محفوظ ${lastSavedAt}` : `Saved ${lastSavedAt}`}</span>
+              </span>
+            )}
+            {!isReadOnly && syncStatus === 'error' && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">
+                <AlertTriangle className="w-3 h-3" />
+                <span>{isAr ? 'تعذر الحفظ' : 'Save failed'}</span>
+              </span>
+            )}
+
             <button
               onClick={onOpenPumpCalc}
               className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all hover:-translate-y-0.5 cursor-pointer"
@@ -90,7 +116,7 @@ export function PatientIntakeBar({
                 className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-sky-600/20 transition-all hover:-translate-y-0.5 cursor-pointer"
               >
                 <CloudUpload className="w-3.5 h-3.5" />
-                <span>{isSavingCloud ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
+                <span>{isSavingCloud ? (isAr ? 'جاري الحفظ...' : 'Saving...') : (isAr ? 'حفظ التعديلات' : 'Save')}</span>
               </button>
             )}
           </div>

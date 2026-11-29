@@ -15,6 +15,10 @@ export type ActiveTab =
   | 'references'
   | 'admin';
 
+export type UILang = 'ar' | 'en';
+
+export type SyncStatus = 'idle' | 'saving' | 'saved' | 'error';
+
 export type PharmacistRole = 'Clinical Pharmacist' | 'Senior Pharmacist' | 'Admin';
 
 export interface PharmacistSession {
@@ -138,6 +142,7 @@ export interface RegimenItem {
   startTime: string;
   stability: string;
   reference: string;
+  preparedSlots?: number[];
 }
 
 export interface ScheduleSlot {
