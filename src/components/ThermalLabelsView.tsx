@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Layers, Printer } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Layers, Printer } from 'lucide-react';
 import {
   APPROVED_WARDS,
   type FormularyDrug,
@@ -63,11 +63,16 @@ export function ThermalLabelsView({
     }
   }, [activePatientId, activePatients, selectedPatientId]);
 
-  const stickerDimensionStyle = useMemo(() => {
-    if (stickerSize === '50x30') return { width: '50mm', minHeight: '30mm' };
-    if (stickerSize === '70x40') return { width: '70mm', minHeight: '40mm' };
-    return { width: '60mm', minHeight: '40mm' };
+  const rollDimensions = useMemo(() => {
+    if (stickerSize === '50x30') return { widthMm: '50mm', heightMm: '30mm', compact: true };
+    if (stickerSize === '70x40') return { widthMm: '70mm', heightMm: '40mm', compact: false };
+    return { widthMm: '60mm', heightMm: '40mm', compact: false };
   }, [stickerSize]);
+
+  const stickerDimensionStyle = useMemo(
+    () => ({ width: rollDimensions.widthMm, height: rollDimensions.heightMm }),
+    [rollDimensions]
+  );
 
   const scopedStickers = useMemo(() => {
     if (printScope === 'patient') {
@@ -143,8 +148,22 @@ export function ThermalLabelsView({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] space-y-4">
+    <div className="space-y-4">
+      {/* Dynamic @page size for Zebra ZD220 (Barcode-3TH) */}
+      <style>{`
+        :root {
+          --thermal-page-width: ${rollDimensions.widthMm};
+          --thermal-page-height: ${rollDimensions.heightMm};
+        }
+        @media print {
+          @page {
+            size: ${rollDimensions.widthMm} ${rollDimensions.heightMm};
+            margin: 0 !important;
+          }
+        }
+      `}</style>
+
+      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] space-y-4 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
@@ -280,6 +299,32 @@ export function ThermalLabelsView({
         </div>
       </div>
 
+      {/* Zebra ZD220 Print Checklist */}
+      <div
+        className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2 print:hidden"
+        dir="rtl"
+      >
+        <div className="flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            <strong>إعدادات طابعة Zebra ZD220 (تُضبط مرة واحدة في المتصفح):</strong> اختر{' '}
+            <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Barcode-3TH</code>
+            ، واجعل الاتجاه{' '}
+            <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Portrait</code>
+            ، ومن{' '}
+            <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">More settings</code>{' '}
+            اجعل <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Margins: None</code>{' '}
+            و <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Scale: 100</code>{' '}
+            وألغِ{' '}
+            <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Headers and footers</code>.
+          </span>
+        </div>
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>Zebra ZD220 Ready</span>
+        </span>
+      </div>
+
       {scopedStickers.length === 0 ? (
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center">
           <p className="text-slate-500 font-semibold mb-3 text-sm">
@@ -300,59 +345,82 @@ export function ThermalLabelsView({
           dir="ltr"
           className="flex flex-col items-center gap-4 max-w-xl mx-auto"
         >
-          {displayedStickers.map((sticker) => (
-            <div key={sticker.stickerId} className="flex items-center gap-3">
-              <div
-                style={stickerDimensionStyle}
-                className="thermal-sticker-card border-2 border-slate-900 bg-white text-black font-sans px-3 py-2 shadow-2xs flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between text-xs font-bold tracking-tight leading-none">
-                  <span dir="auto">{sticker.ward}</span>
-                  <span className="font-mono tabular-nums font-extrabold">
-                    {sticker.mrn}
-                  </span>
-                </div>
-
+          {displayedStickers.map((sticker) => {
+            const isCompact = rollDimensions.compact;
+            return (
+              <div key={sticker.stickerId} className="thermal-sticker-row flex items-center gap-3">
                 <div
-                  dir="rtl"
-                  className="text-center font-bold text-sm leading-tight mt-1 truncate"
+                  style={stickerDimensionStyle}
+                  className="thermal-sticker-card border-2 border-black bg-white text-black font-sans px-2 py-1.5 shadow-2xs flex flex-col justify-between overflow-hidden"
                 >
-                  {sticker.patientName}
-                </div>
-
-                <div className="text-center font-extrabold text-base sm:text-lg tracking-tight leading-tight mt-0.5">
-                  {sticker.highAlert && (
-                    <span className="inline-block border border-black px-1 text-[10px] mr-1 align-middle">
-                      HIGH-ALERT
+                  <div
+                    className={`flex items-center justify-between font-bold tracking-tight leading-none ${
+                      isCompact ? 'text-[9px]' : 'text-xs'
+                    }`}
+                  >
+                    <span dir="auto" className="truncate max-w-[58%]">
+                      {sticker.ward}
                     </span>
-                  )}
-                  {sticker.drugDisplayName} {sticker.finalVolumeMl} ml
+                    <span className="font-mono tabular-nums font-extrabold">
+                      {sticker.mrn}
+                    </span>
+                  </div>
+
+                  <div
+                    dir="rtl"
+                    className={`text-center font-bold leading-tight truncate ${
+                      isCompact ? 'text-[10px]' : 'text-sm'
+                    }`}
+                  >
+                    {sticker.patientName}
+                  </div>
+
+                  <div
+                    className={`text-center font-extrabold tracking-tight leading-tight ${
+                      isCompact ? 'text-[11px]' : 'text-base sm:text-lg'
+                    }`}
+                  >
+                    {sticker.highAlert && (
+                      <span className="inline-block border border-black px-1 text-[8px] mr-1 align-middle">
+                        HIGH-ALERT
+                      </span>
+                    )}
+                    {sticker.drugDisplayName} {sticker.finalVolumeMl} ml
+                  </div>
+
+                  <div
+                    className={`text-center font-semibold leading-tight truncate ${
+                      isCompact ? 'text-[9px]' : 'text-xs sm:text-sm'
+                    }`}
+                  >
+                    {sticker.route} ({sticker.finalConcMgMl} {sticker.doseUnit}/ml)
+                  </div>
+
+                  <div
+                    className={`flex items-center justify-between font-bold pt-0.5 font-mono tabular-nums leading-none ${
+                      isCompact ? 'text-[8.5px]' : 'text-[11px] sm:text-xs'
+                    }`}
+                  >
+                    <span>{sticker.timeStr}</span>
+                    <span>
+                      {sticker.doseMgPerKg} {sticker.doseUnit}/kg
+                    </span>
+                    <span>{sticker.dateStr}</span>
+                  </div>
                 </div>
 
-                <div className="text-center font-semibold text-xs sm:text-sm leading-tight">
-                  {sticker.route} ({sticker.finalConcMgMl} {sticker.doseUnit}/ml)
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold pt-1 mt-0.5 font-mono tabular-nums">
-                  <span>{sticker.timeStr}</span>
-                  <span>
-                    {sticker.doseMgPerKg} {sticker.doseUnit}/kg
-                  </span>
-                  <span>{sticker.dateStr}</span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePrintSingle(sticker.stickerId)}
+                  className="no-print-label px-3 py-2 rounded-xl bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-800 border border-slate-200 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  title={isAr ? 'طباعة هذا الملصق فقط' : 'Print this single label'}
+                >
+                  <Printer className="w-3.5 h-3.5 text-sky-600" />
+                  <span>{isAr ? 'طباعة منفردة' : 'Print 1'}</span>
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => handlePrintSingle(sticker.stickerId)}
-                className="no-print-label px-3 py-2 rounded-xl bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-800 border border-slate-200 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
-                title={isAr ? 'طباعة هذا الملصق فقط' : 'Print this single label'}
-              >
-                <Printer className="w-3.5 h-3.5 text-sky-600" />
-                <span>{isAr ? 'طباعة منفردة' : 'Print 1'}</span>
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

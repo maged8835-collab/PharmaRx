@@ -340,10 +340,22 @@ export function InfusionPumpModal({
 
           {/* Dedicated Printable Pump Label Preview */}
           <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            <style>{`
+              @media print {
+                :root {
+                  --thermal-page-width: 60mm;
+                  --thermal-page-height: 40mm;
+                }
+                @page {
+                  size: 60mm 40mm;
+                  margin: 0 !important;
+                }
+              }
+            `}</style>
             <div id="thermal-print-sheet" className="flex flex-col items-start">
               <div
-                style={{ width: '60mm', minHeight: '40mm' }}
-                className="thermal-sticker-card border-2 border-slate-900 bg-white text-black font-sans px-3 py-2 flex flex-col justify-between"
+                style={{ width: '60mm', height: '40mm' }}
+                className="thermal-sticker-card border-2 border-black bg-white text-black font-sans px-3 py-2 flex flex-col justify-between overflow-hidden"
               >
                 <div className="flex items-center justify-between text-xs font-bold leading-none">
                   <span>{patient.ward || 'ICU'}</span>
