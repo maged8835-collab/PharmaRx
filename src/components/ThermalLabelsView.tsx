@@ -11,6 +11,7 @@ import {
 } from '../types/pharmacy';
 import { buildThermalStickers, computePatientRegimen } from '../utils/calculations';
 import { isPatientDischarged } from '../utils/patientLifecycle';
+import { PrintPortal } from './PrintPortal';
 
 interface ThermalLabelsViewProps {
   stickers: ThermalSticker[];
@@ -340,48 +341,124 @@ export function ThermalLabelsView({
           </button>
         </div>
       ) : (
-        <div
-          id="thermal-print-sheet"
-          dir="ltr"
-          className="flex flex-col items-center gap-4 max-w-xl mx-auto"
-        >
-          {displayedStickers.map((sticker) => {
-            const isCompact = rollDimensions.compact;
-            return (
-              <div key={sticker.stickerId} className="thermal-sticker-row flex items-center gap-3">
+        <>
+          <div
+            dir="ltr"
+            className="flex flex-col items-center gap-4 max-w-xl mx-auto print:hidden"
+          >
+            {displayedStickers.map((sticker) => {
+              const isCompact = rollDimensions.compact;
+              return (
+                <div key={sticker.stickerId} className="flex items-center gap-3">
+                  <div
+                    style={stickerDimensionStyle}
+                    className="border-2 border-black bg-white text-black font-sans px-2 py-1.5 shadow-2xs flex flex-col justify-between overflow-hidden"
+                  >
+                    <div
+                      className={`flex items-center justify-between font-bold tracking-tight leading-none ${
+                        isCompact ? 'text-[9px]' : 'text-xs'
+                      }`}
+                    >
+                      <span dir="auto" className="truncate max-w-[58%]">
+                        {sticker.ward}
+                      </span>
+                      <span className="font-mono tabular-nums font-extrabold">
+                        {sticker.mrn}
+                      </span>
+                    </div>
+
+                    <div
+                      dir="rtl"
+                      className={`text-center font-bold leading-tight truncate ${
+                        isCompact ? 'text-[10px]' : 'text-sm'
+                      }`}
+                    >
+                      {sticker.patientName}
+                    </div>
+
+                    <div
+                      className={`text-center font-extrabold tracking-tight leading-tight ${
+                        isCompact ? 'text-[11px]' : 'text-base sm:text-lg'
+                      }`}
+                    >
+                      {sticker.highAlert && (
+                        <span className="inline-block border border-black px-1 text-[8px] mr-1 align-middle">
+                          HIGH-ALERT
+                        </span>
+                      )}
+                      {sticker.drugDisplayName} {sticker.finalVolumeMl} ml
+                    </div>
+
+                    <div
+                      className={`text-center font-semibold leading-tight truncate ${
+                        isCompact ? 'text-[9px]' : 'text-xs sm:text-sm'
+                      }`}
+                    >
+                      {sticker.route} ({sticker.finalConcMgMl} {sticker.doseUnit}/ml)
+                    </div>
+
+                    <div
+                      className={`flex items-center justify-between font-bold pt-0.5 font-mono tabular-nums leading-none ${
+                        isCompact ? 'text-[8.5px]' : 'text-[11px] sm:text-xs'
+                      }`}
+                    >
+                      <span>{sticker.timeStr}</span>
+                      <span>
+                        {sticker.doseMgPerKg} {sticker.doseUnit}/kg
+                      </span>
+                      <span>{sticker.dateStr}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePrintSingle(sticker.stickerId)}
+                    className="px-3 py-2 rounded-xl bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-800 border border-slate-200 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                    title={isAr ? 'طباعة هذا الملصق فقط' : 'Print this single label'}
+                  >
+                    <Printer className="w-3.5 h-3.5 text-sky-600" />
+                    <span>{isAr ? 'طباعة منفردة' : 'Print 1'}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <PrintPortal>
+            {displayedStickers.map((sticker) => {
+              const isCompact = rollDimensions.compact;
+              return (
                 <div
-                  style={stickerDimensionStyle}
-                  className="thermal-sticker-card border-2 border-black bg-white text-black font-sans px-2 py-1.5 shadow-2xs flex flex-col justify-between overflow-hidden"
+                  key={`print-${sticker.stickerId}`}
+                  className="medication-label-card font-sans bg-white text-black"
                 >
                   <div
-                    className={`flex items-center justify-between font-bold tracking-tight leading-none ${
-                      isCompact ? 'text-[9px]' : 'text-xs'
-                    }`}
+                    className="flex items-center justify-between font-bold leading-none"
+                    style={{ fontSize: isCompact ? '6.5pt' : '8pt' }}
                   >
                     <span dir="auto" className="truncate max-w-[58%]">
                       {sticker.ward}
                     </span>
-                    <span className="font-mono tabular-nums font-extrabold">
-                      {sticker.mrn}
-                    </span>
+                    <span className="font-mono font-extrabold">{sticker.mrn}</span>
                   </div>
 
                   <div
                     dir="rtl"
-                    className={`text-center font-bold leading-tight truncate ${
-                      isCompact ? 'text-[10px]' : 'text-sm'
-                    }`}
+                    className="text-center font-bold leading-tight truncate"
+                    style={{ fontSize: isCompact ? '7.5pt' : '9.5pt' }}
                   >
                     {sticker.patientName}
                   </div>
 
                   <div
-                    className={`text-center font-extrabold tracking-tight leading-tight ${
-                      isCompact ? 'text-[11px]' : 'text-base sm:text-lg'
-                    }`}
+                    className="text-center font-extrabold leading-tight"
+                    style={{ fontSize: isCompact ? '8.5pt' : '10.5pt' }}
                   >
                     {sticker.highAlert && (
-                      <span className="inline-block border border-black px-1 text-[8px] mr-1 align-middle">
+                      <span
+                        className="inline-block border border-black px-0.5 mr-1 align-middle"
+                        style={{ fontSize: '6pt' }}
+                      >
                         HIGH-ALERT
                       </span>
                     )}
@@ -389,17 +466,15 @@ export function ThermalLabelsView({
                   </div>
 
                   <div
-                    className={`text-center font-semibold leading-tight truncate ${
-                      isCompact ? 'text-[9px]' : 'text-xs sm:text-sm'
-                    }`}
+                    className="text-center font-semibold leading-tight truncate"
+                    style={{ fontSize: isCompact ? '6.5pt' : '8pt' }}
                   >
                     {sticker.route} ({sticker.finalConcMgMl} {sticker.doseUnit}/ml)
                   </div>
 
                   <div
-                    className={`flex items-center justify-between font-bold pt-0.5 font-mono tabular-nums leading-none ${
-                      isCompact ? 'text-[8.5px]' : 'text-[11px] sm:text-xs'
-                    }`}
+                    className="flex items-center justify-between font-bold font-mono leading-none"
+                    style={{ fontSize: isCompact ? '6.5pt' : '8pt' }}
                   >
                     <span>{sticker.timeStr}</span>
                     <span>
@@ -408,20 +483,10 @@ export function ThermalLabelsView({
                     <span>{sticker.dateStr}</span>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => handlePrintSingle(sticker.stickerId)}
-                  className="no-print-label px-3 py-2 rounded-xl bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-800 border border-slate-200 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
-                  title={isAr ? 'طباعة هذا الملصق فقط' : 'Print this single label'}
-                >
-                  <Printer className="w-3.5 h-3.5 text-sky-600" />
-                  <span>{isAr ? 'طباعة منفردة' : 'Print 1'}</span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </PrintPortal>
+        </>
       )}
     </div>
   );

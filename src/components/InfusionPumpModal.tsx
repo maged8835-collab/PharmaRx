@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Activity, Clock, Droplets, Gauge, Printer, X } from 'lucide-react';
 import type { PatientInfo } from '../types/pharmacy';
 import { calculateSyringePumpRate, type PumpRateUnit } from '../utils/clinicalSafety';
+import { PrintPortal } from './PrintPortal';
 
 interface InfusionPumpModalProps {
   isOpen: boolean;
@@ -352,10 +353,10 @@ export function InfusionPumpModal({
                 }
               }
             `}</style>
-            <div id="thermal-print-sheet" className="flex flex-col items-start">
+            <div className="flex flex-col items-start">
               <div
                 style={{ width: '60mm', height: '40mm' }}
-                className="thermal-sticker-card border-2 border-black bg-white text-black font-sans px-3 py-2 flex flex-col justify-between overflow-hidden"
+                className="border-2 border-black bg-white text-black font-sans px-3 py-2 flex flex-col justify-between overflow-hidden"
               >
                 <div className="flex items-center justify-between text-xs font-bold leading-none">
                   <span>{patient.ward || 'ICU'}</span>
@@ -382,6 +383,53 @@ export function InfusionPumpModal({
                 </div>
               </div>
             </div>
+
+            <PrintPortal>
+              <div className="medication-label-card font-sans bg-white text-black">
+                <div
+                  className="flex items-center justify-between font-bold leading-none"
+                  style={{ fontSize: '8pt' }}
+                >
+                  <span>{patient.ward || 'ICU'}</span>
+                  <span className="font-mono font-extrabold">{patient.mrn || '—'}</span>
+                </div>
+                <div
+                  dir="rtl"
+                  className="text-center font-bold leading-tight truncate"
+                  style={{ fontSize: '9.5pt' }}
+                >
+                  {patient.fullName || 'Patient Name'}
+                </div>
+                <div
+                  className="text-center font-extrabold leading-tight"
+                  style={{ fontSize: '9.5pt' }}
+                >
+                  <span
+                    className="inline-block border border-black px-1 mr-1 align-middle"
+                    style={{ fontSize: '6.5pt' }}
+                  >
+                    INFUSION
+                  </span>
+                  {drugName} — {result.rateMlPerHr} mL/hr
+                </div>
+                <div
+                  className="text-center font-semibold leading-tight truncate"
+                  style={{ fontSize: '7.5pt' }}
+                >
+                  {drugAmount} {amountUnit} in {syringeTotalMl} mL ({result.syringeConcPerMl}{' '}
+                  {result.concUnitLabel})
+                </div>
+                <div
+                  className="flex items-center justify-between font-bold font-mono leading-none"
+                  style={{ fontSize: '7.5pt' }}
+                >
+                  <span>
+                    {desiredRate} {rateUnit}
+                  </span>
+                  <span>{patient.weightKg} kg</span>
+                </div>
+              </div>
+            </PrintPortal>
 
             <div className="space-y-2 text-right">
               {activePreset && (
