@@ -65,6 +65,7 @@ export function ThermalLabelsView({
   }, [activePatientId, activePatients, selectedPatientId]);
 
   const rollDimensions = useMemo(() => {
+    if (stickerSize === '50x25') return { widthMm: '50mm', heightMm: '25mm', compact: true };
     if (stickerSize === '50x30') return { widthMm: '50mm', heightMm: '30mm', compact: true };
     if (stickerSize === '70x40') return { widthMm: '70mm', heightMm: '40mm', compact: false };
     return { widthMm: '60mm', heightMm: '40mm', compact: false };
@@ -269,7 +270,7 @@ export function ThermalLabelsView({
             {/* Sticker Roll Size Selector */}
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
               <Layers className="w-3.5 h-3.5 text-slate-500 ml-1.5" />
-              {(['50x30', '60x40', '70x40'] as StickerSize[]).map((sz) => (
+              {(['50x25', '50x30', '60x40', '70x40'] as StickerSize[]).map((sz) => (
                 <button
                   key={sz}
                   onClick={() => onStickerSizeChange(sz)}
@@ -434,7 +435,7 @@ export function ThermalLabelsView({
                 >
                   <div
                     className="flex items-center justify-between font-bold leading-none"
-                    style={{ fontSize: isCompact ? '6.5pt' : '8pt' }}
+                    style={{ fontSize: isCompact ? '6.2pt' : '8pt' }}
                   >
                     <span dir="auto" className="truncate max-w-[58%]">
                       {sticker.ward}
@@ -445,19 +446,19 @@ export function ThermalLabelsView({
                   <div
                     dir="rtl"
                     className="text-center font-bold leading-tight truncate"
-                    style={{ fontSize: isCompact ? '7.5pt' : '9.5pt' }}
+                    style={{ fontSize: isCompact ? '7pt' : '9.5pt' }}
                   >
                     {sticker.patientName}
                   </div>
 
                   <div
-                    className="text-center font-extrabold leading-tight"
-                    style={{ fontSize: isCompact ? '8.5pt' : '10.5pt' }}
+                    className="text-center font-extrabold leading-tight truncate"
+                    style={{ fontSize: isCompact ? '7.8pt' : '10.5pt' }}
                   >
                     {sticker.highAlert && (
                       <span
                         className="inline-block border border-black px-0.5 mr-1 align-middle"
-                        style={{ fontSize: '6pt' }}
+                        style={{ fontSize: '5.5pt' }}
                       >
                         HIGH-ALERT
                       </span>
@@ -466,15 +467,15 @@ export function ThermalLabelsView({
                   </div>
 
                   <div
-                    className="text-center font-semibold leading-tight truncate"
-                    style={{ fontSize: isCompact ? '6.5pt' : '8pt' }}
+                    className="text-center font-semibold leading-none truncate"
+                    style={{ fontSize: isCompact ? '6.2pt' : '8pt' }}
                   >
                     {sticker.route} ({sticker.finalConcMgMl} {sticker.doseUnit}/ml)
                   </div>
 
                   <div
                     className="flex items-center justify-between font-bold font-mono leading-none"
-                    style={{ fontSize: isCompact ? '6.5pt' : '8pt' }}
+                    style={{ fontSize: isCompact ? '6.2pt' : '8pt' }}
                   >
                     <span>{sticker.timeStr}</span>
                     <span>

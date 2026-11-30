@@ -165,7 +165,7 @@ html.dark .thermal-sticker-card * {
 
 @media print {
   @page {
-    size: var(--thermal-page-width, 50mm) var(--thermal-page-height, 30mm);
+    size: var(--thermal-page-width, 50mm) var(--thermal-page-height, 25mm);
     margin: 0 !important;
   }
   html,
@@ -195,16 +195,17 @@ html.dark .thermal-sticker-card * {
   }
   .medication-label-card {
     width: var(--thermal-page-width, 50mm) !important;
-    height: var(--thermal-page-height, 30mm) !important;
+    height: calc(var(--thermal-page-height, 25mm) - 1mm) !important;
     box-sizing: border-box !important;
-    padding: 1.2mm 1.5mm !important;
+    padding: 0.6mm 1.4mm !important;
     margin: 0 !important;
+    line-height: 1.02 !important;
     overflow: hidden !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     page-break-after: always !important;
     break-after: page !important;
-    border: 1.2pt solid #000000 !important;
+    border: 1pt solid #000000 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #ffffff !important;

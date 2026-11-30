@@ -249,7 +249,7 @@ export default function App() {
   >({});
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
 
-  const [stickerSize, setStickerSize] = useState<StickerSize>('50x30');
+  const [stickerSize, setStickerSize] = useState<StickerSize>('50x25');
   const [addedFeedbackId, setAddedFeedbackId] = useState<string | null>(null);
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
   const [isPumpModalOpen, setIsPumpModalOpen] = useState(false);

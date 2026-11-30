@@ -2,7 +2,7 @@ export type DoseUnit = 'mg' | 'mcg' | 'mEq' | 'Units' | 'MIU' | 'g' | 'mL';
 
 export type FrequencyKey = 'q4h' | 'q6h' | 'q8h' | 'q12h' | 'q24h' | 'Stat';
 
-export type StickerSize = '50x30' | '60x40' | '70x40';
+export type StickerSize = '50x25' | '50x30' | '60x40' | '70x40';
 
 export type LabelNameMode = 'trade' | 'generic';
 
