@@ -15,6 +15,7 @@ import type {
   ActivityLogRecord,
   PharmacistSession,
   SavedPatientRecord,
+  UILang,
   UserProfileRecord,
 } from '../types/pharmacy';
 import { escapeCsvCell } from '../utils/calculations';
@@ -29,6 +30,7 @@ import {
 interface AdminDashboardProps {
   session: PharmacistSession;
   formularyCount: number;
+  lang: UILang;
   onLoadPatient: (record: SavedPatientRecord) => void;
   onToast: (msg: string) => void;
 }
@@ -36,9 +38,11 @@ interface AdminDashboardProps {
 export function AdminDashboard({
   session,
   formularyCount,
+  lang,
   onLoadPatient,
   onToast,
 }: AdminDashboardProps) {
+  const isAr = lang === 'ar';
   const [subTab, setSubTab] = useState<'logs' | 'users' | 'patients'>('logs');
   const [profiles, setProfiles] = useState<UserProfileRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLogRecord[]>([]);
@@ -85,7 +89,11 @@ export function AdminDashboard({
 
   const handleToggleRole = async (user: UserProfileRecord) => {
     if (user.id === session.userId) {
-      onToast('لا يمكنك تغيير صلاحيتك الخاصة.');
+      onToast(
+        isAr
+          ? 'لا يمكنك تغيير صلاحيتك الخاصة.'
+          : 'You cannot change your own role.'
+      );
       return;
     }
     const nextRole = user.role === 'admin' ? 'pharmacist' : 'admin';
@@ -99,15 +107,23 @@ export function AdminDashboard({
         'ADMIN_UPDATE_USER',
         `تغيير صلاحية ${user.email} إلى ${nextRole}`
       );
-      onToast(`تم تغيير صلاحية ${user.display_name} إلى ${nextRole}.`);
+      onToast(
+        isAr
+          ? `تم تغيير صلاحية ${user.display_name} إلى ${nextRole}.`
+          : `Changed ${user.display_name}'s role to ${nextRole}.`
+      );
     } else {
-      onToast(`تعذر التعديل: ${error}`);
+      onToast(isAr ? `تعذر التعديل: ${error}` : `Update failed: ${error}`);
     }
   };
 
   const handleToggleActive = async (user: UserProfileRecord) => {
     if (user.id === session.userId) {
-      onToast('لا يمكنك تعطيل حسابك الحالي.');
+      onToast(
+        isAr
+          ? 'لا يمكنك تعطيل حسابك الحالي.'
+          : 'You cannot disable your active account.'
+      );
       return;
     }
     const nextActive = !user.is_active;
@@ -121,9 +137,13 @@ export function AdminDashboard({
         'ADMIN_UPDATE_USER',
         `${nextActive ? 'تفعيل' : 'إيقاف'} حساب ${user.email}`
       );
-      onToast(`تم ${nextActive ? 'تفعيل' : 'إيقاف'} حساب ${user.display_name}.`);
+      onToast(
+        isAr
+          ? `تم ${nextActive ? 'تفعيل' : 'إيقاف'} حساب ${user.display_name}.`
+          : `${nextActive ? 'Enabled' : 'Disabled'} account ${user.display_name}.`
+      );
     } else {
-      onToast(`تعذر التعديل: ${error}`);
+      onToast(isAr ? `تعذر التعديل: ${error}` : `Update failed: ${error}`);
     }
   };
 
@@ -156,54 +176,62 @@ export function AdminDashboard({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-[0_2px_16px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
-            <span>Users</span>
+            <span>{isAr ? 'المستخدمون' : 'Users'}</span>
             <Users className="w-4 h-4 text-sky-600" />
           </div>
           <div className="text-2xl font-black font-mono text-slate-900 mt-2">
             {profiles.length}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            {profiles.filter((p) => p.is_active).length} active accounts
+            {isAr
+              ? `${profiles.filter((p) => p.is_active).length} حساب نشط`
+              : `${profiles.filter((p) => p.is_active).length} active accounts`}
           </div>
         </div>
 
         <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-[0_2px_16px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
-            <span>Formulary</span>
+            <span>{isAr ? 'دليل الأدوية' : 'Formulary'}</span>
             <Pill className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-black font-mono text-slate-900 mt-2">
             {formularyCount}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Cloud medications</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            {isAr ? 'دواء على السحابة' : 'Cloud medications'}
+          </div>
         </div>
 
         <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-[0_2px_16px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
-            <span>Saved Patients</span>
+            <span>{isAr ? 'المرضى المحفوظون' : 'Saved Patients'}</span>
             <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="text-2xl font-black font-mono text-slate-900 mt-2">
             {allPatients.length}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Hospital-wide</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            {isAr ? 'على مستوى المستشفى' : 'Hospital-wide'}
+          </div>
         </div>
 
         <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-[0_2px_16px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
-            <span>Audit Logs</span>
+            <span>{isAr ? 'سجل التدقيق' : 'Audit Logs'}</span>
             <Activity className="w-4 h-4 text-amber-600" />
           </div>
           <div className="text-2xl font-black font-mono text-slate-900 mt-2">
             {logs.length}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Recent events</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            {isAr ? 'آخر الأحداث' : 'Recent events'}
+          </div>
         </div>
       </div>
 
       {/* Sub-navigation & Refresh */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-[0_2px_16px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
+        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl flex-wrap">
           <button
             onClick={() => setSubTab('logs')}
             className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
@@ -213,7 +241,7 @@ export function AdminDashboard({
             }`}
           >
             <Activity className="w-3.5 h-3.5 text-sky-600" />
-            <span>سجل النشاطات (Logs)</span>
+            <span>{isAr ? 'سجل النشاطات (Logs)' : 'Audit Logs'}</span>
           </button>
           <button
             onClick={() => setSubTab('users')}
@@ -224,7 +252,11 @@ export function AdminDashboard({
             }`}
           >
             <Users className="w-3.5 h-3.5 text-indigo-600" />
-            <span>إدارة الصيادلة ({profiles.length})</span>
+            <span>
+              {isAr
+                ? `إدارة الصيادلة (${profiles.length})`
+                : `Pharmacists (${profiles.length})`}
+            </span>
           </button>
           <button
             onClick={() => setSubTab('patients')}
@@ -235,7 +267,11 @@ export function AdminDashboard({
             }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-            <span>كل المرضى ({allPatients.length})</span>
+            <span>
+              {isAr
+                ? `كل المرضى (${allPatients.length})`
+                : `All Patients (${allPatients.length})`}
+            </span>
           </button>
         </div>
 
@@ -246,7 +282,7 @@ export function AdminDashboard({
               className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export Logs CSV</span>
+              <span>{isAr ? 'تصدير السجل CSV' : 'Export Logs CSV'}</span>
             </button>
           )}
           <button
@@ -255,7 +291,7 @@ export function AdminDashboard({
             className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>تحديث</span>
+            <span>{isAr ? 'تحديث' : 'Refresh'}</span>
           </button>
         </div>
       </div>
@@ -268,9 +304,14 @@ export function AdminDashboard({
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
               <input
                 type="text"
+                dir={isAr ? 'rtl' : 'ltr'}
                 value={logSearch}
                 onChange={(e) => setLogSearch(e.target.value)}
-                placeholder="ابحث بالاسم، البريد، نوع العملية، أو التفاصيل..."
+                placeholder={
+                  isAr
+                    ? 'ابحث بالاسم، البريد، نوع العملية، أو التفاصيل...'
+                    : 'Search by name, email, action type, or details...'
+                }
                 className="w-full pl-10 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-sky-500"
               />
             </div>
@@ -323,7 +364,7 @@ export function AdminDashboard({
                 {filteredLogs.length === 0 && (
                   <tr>
                     <td colSpan={4} className="py-10 text-center text-slate-400 font-semibold">
-                      لا توجد سجلات مطابقة.
+                      {isAr ? 'لا توجد سجلات مطابقة.' : 'No matching audit logs found.'}
                     </td>
                   </tr>
                 )}
@@ -400,12 +441,12 @@ export function AdminDashboard({
                         {user.is_active ? (
                           <>
                             <UserX className="w-3.5 h-3.5" />
-                            <span>إيقاف</span>
+                            <span>{isAr ? 'إيقاف' : 'Disable'}</span>
                           </>
                         ) : (
                           <>
                             <UserCheck className="w-3.5 h-3.5" />
-                            <span>تفعيل</span>
+                            <span>{isAr ? 'تفعيل' : 'Enable'}</span>
                           </>
                         )}
                       </button>
@@ -456,7 +497,7 @@ export function AdminDashboard({
                         onClick={() => onLoadPatient(rec)}
                         className="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold cursor-pointer"
                       >
-                        فتح الشيت
+                        {isAr ? 'فتح الشيت' : 'Open Sheet'}
                       </button>
                     </td>
                   </tr>

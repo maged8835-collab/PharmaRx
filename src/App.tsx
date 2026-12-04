@@ -810,6 +810,7 @@ export default function App() {
     <div className="min-h-screen bg-[#F6F9FC] text-slate-900 font-sans pb-12">
       <HeaderNav
         formularyCount={formulary.length}
+        isLoadingFormulary={isLoadingFormulary}
         autoFilledCount={autoFilledDrugs.length}
         regimenCount={computedPatientRegimen.length}
         stickersCount={allThermalStickers.length}
@@ -1039,6 +1040,7 @@ export default function App() {
               <AdminDashboard
                 session={session}
                 formularyCount={formulary.length}
+                lang={lang}
                 onLoadPatient={handleOpenPatient}
                 onToast={showToast}
               />

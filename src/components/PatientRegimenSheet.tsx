@@ -229,8 +229,12 @@ export function PatientRegimenSheet({
                 <div className="font-extrabold flex items-center gap-2 flex-wrap">
                   <span>
                     {alert.severity === 'critical'
-                      ? 'تحذير حرج — عدم توافق وريدي:'
-                      : 'تنبيه توافق وريدي (Y-Site):'}
+                      ? isAr
+                        ? 'تحذير حرج — عدم توافق وريدي:'
+                        : 'Critical IV Incompatibility:'
+                      : isAr
+                        ? 'تنبيه توافق وريدي (Y-Site):'
+                        : 'IV Y-Site Compatibility Alert:'}
                   </span>
                   <span className="bg-white/80 px-2 py-0.5 rounded border border-current/20 font-mono">
                     {alert.drugA} + {alert.drugB}
@@ -387,8 +391,10 @@ export function PatientRegimenSheet({
                 {isDrawHelperOpen && (
                   <div className="mt-3 p-3.5 rounded-xl bg-indigo-50/80 border border-indigo-200 flex flex-wrap items-center justify-between gap-3 animate-fade-in-up">
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="font-bold text-indigo-950" dir="rtl">
-                        تركيز الفيال/الأمبول المتاح ({item.doseUnit}/mL):
+                      <span className="font-bold text-indigo-950" dir={isAr ? 'rtl' : 'ltr'}>
+                        {isAr
+                          ? `تركيز الفيال/الأمبول المتاح (${item.doseUnit}/mL):`
+                          : `Available vial/ampoule conc (${item.doseUnit}/mL):`}
                       </span>
                       <input
                         type="number"
@@ -406,29 +412,33 @@ export function PatientRegimenSheet({
                     </div>
                     <div
                       className="text-xs font-bold text-indigo-950 flex flex-wrap items-center gap-2"
-                      dir="rtl"
+                      dir={isAr ? 'rtl' : 'ltr'}
                     >
                       <span>
-                        اسحب من الدواء:{' '}
+                        {isAr ? 'اسحب من الدواء:' : 'Draw drug:'}{' '}
                         <strong className="font-mono text-sm text-sky-800">
                           {drawCalc.drawDrugMl} mL
                         </strong>
                       </span>
                       <span>+</span>
                       <span>
-                        أضف مذيب ({item.diluent}):{' '}
+                        {isAr
+                          ? `أضف مذيب (${item.diluent}):`
+                          : `Add diluent (${item.diluent}):`}{' '}
                         <strong className="font-mono text-sm text-indigo-800">
                           {drawCalc.diluentToAddMl} mL
                         </strong>
                       </span>
                       <span>=</span>
                       <span>
-                        الإجمالي:{' '}
+                        {isAr ? 'الإجمالي:' : 'Total:'}{' '}
                         <strong className="font-mono text-sm">{item.finalVolumeMl} mL</strong>
                       </span>
                       {drawCalc.isStockInsufficient && (
                         <span className="text-[11px] bg-rose-100 text-rose-800 px-2 py-0.5 rounded">
-                          تركيز الفيال أقل من التركيز النهائي!
+                          {isAr
+                            ? 'تركيز الفيال أقل من التركيز النهائي!'
+                            : 'Vial concentration is lower than target!'}
                         </span>
                       )}
                     </div>
@@ -508,8 +518,10 @@ export function PatientRegimenSheet({
                           24h Schedule ({preparedSet.size}/{item.scheduleSlots.length} Prepared)
                         </span>
                       </span>
-                      <span className="text-[10px] text-slate-400 normal-case" dir="rtl">
-                        اضغط على الجرعة لتعليمها كـ &quot;تم التحضير ✓&quot;
+                      <span className="text-[10px] text-slate-400 normal-case" dir={isAr ? 'rtl' : 'ltr'}>
+                        {isAr
+                          ? 'اضغط على الجرعة لتعليمها كـ "تم التحضير ✓"'
+                          : 'Click a dose slot to mark "Prepared ✓"'}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">

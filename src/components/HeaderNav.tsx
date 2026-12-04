@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   BookOpen,
   Cloud,
@@ -5,6 +6,7 @@ import {
   FileSpreadsheet,
   Languages,
   LogOut,
+  Menu,
   Moon,
   Printer,
   Shield,
@@ -12,11 +14,13 @@ import {
   Sun,
   Syringe,
   Users,
+  X,
 } from 'lucide-react';
 import type { ActiveTab, PharmacistSession, UILang } from '../types/pharmacy';
 
 interface HeaderNavProps {
   formularyCount: number;
+  isLoadingFormulary?: boolean;
   autoFilledCount: number;
   regimenCount: number;
   stickersCount: number;
@@ -33,6 +37,7 @@ interface HeaderNavProps {
 
 export function HeaderNav({
   formularyCount,
+  isLoadingFormulary = false,
   autoFilledCount,
   regimenCount,
   stickersCount,
@@ -47,6 +52,7 @@ export function HeaderNav({
   onLogout,
 }: HeaderNavProps) {
   const isAr = lang === 'ar';
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const workflowTabs: Array<{
     id: ActiveTab;
@@ -97,44 +103,56 @@ export function HeaderNav({
     .trim()
     .slice(0, 2);
 
+  const handleSelectTab = (tabId: ActiveTab) => {
+    onTabChange(tabId);
+    setMobileMenuOpen(false);
+  };
+
   return (
     <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_12px_rgba(15,23,42,0.04)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500 to-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 xl:gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-9 h-9 xl:w-10 xl:h-10 rounded-2xl bg-gradient-to-br from-sky-500 to-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20">
             <Syringe className="w-5 h-5" />
           </div>
           <div className="leading-tight">
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
+              <h1 className="text-base xl:text-lg font-extrabold tracking-tight text-slate-900">
                 PediaSurg<span className="text-sky-600">Rx</span>
               </h1>
-              <span className="hidden sm:inline-flex items-center text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200/80 px-2 py-0.5 rounded-full">
-                {formularyCount} Meds
-              </span>
+              {isLoadingFormulary && formularyCount === 0 ? (
+                <span
+                  aria-label="Loading formulary"
+                  className="hidden sm:inline-block w-14 h-5 rounded-full bg-sky-100 animate-pulse"
+                />
+              ) : (
+                <span className="hidden sm:inline-flex items-center text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200/80 px-2 py-0.5 rounded-full">
+                  {formularyCount} Meds
+                </span>
+              )}
             </div>
-            <p className="hidden md:block text-[11px] text-slate-500 font-medium" dir="rtl">
+            <p className="hidden 2xl:block text-[11px] text-slate-500 font-medium" dir="rtl">
               {isAr ? 'منصة الجرعات والتحضير الوريدي للأطفال' : 'Pediatric IV Clinical Pharmacy'}
             </p>
           </div>
         </div>
 
-        <nav className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70 overflow-x-auto max-w-full">
+        <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70">
           {workflowTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => onTabChange(tab.id)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                onClick={() => handleSelectTab(tab.id)}
+                className={`flex items-center gap-1 xl:gap-1.5 px-2 py-1.5 xl:px-2.5 rounded-xl text-[11px] xl:text-xs font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/80'
                     : 'text-slate-500 hover:text-slate-900 hover:bg-white/50'
                 }`}
               >
                 <Icon
-                  className={`w-3.5 h-3.5 ${
+                  className={`w-3.5 h-3.5 shrink-0 ${
                     isActive ? 'text-sky-600' : 'text-slate-400'
                   }`}
                 />
@@ -162,15 +180,15 @@ export function HeaderNav({
             return (
               <button
                 key={tab.id}
-                onClick={() => onTabChange(tab.id)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                onClick={() => handleSelectTab(tab.id)}
+                className={`flex items-center gap-1 xl:gap-1.5 px-2 py-1.5 xl:px-2.5 rounded-xl text-[11px] xl:text-xs font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/80'
                     : 'text-slate-500 hover:text-slate-900 hover:bg-white/50'
                 }`}
               >
                 <Icon
-                  className={`w-3.5 h-3.5 ${
+                  className={`w-3.5 h-3.5 shrink-0 ${
                     isActive ? 'text-sky-600' : 'text-slate-400'
                   }`}
                 />
@@ -202,11 +220,14 @@ export function HeaderNav({
             )}
           </button>
 
-          <div className="hidden sm:flex items-center gap-2 bg-slate-50 border border-slate-200/80 pl-1.5 pr-2.5 py-1 rounded-full">
+          <div
+            className="hidden sm:flex items-center gap-2 bg-slate-50 border border-slate-200/80 p-1 xl:pl-1.5 xl:pr-2.5 rounded-full"
+            title={session.displayName}
+          >
             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-800 to-slate-900 text-white text-[11px] font-extrabold flex items-center justify-center">
               {initials || 'Rx'}
             </div>
-            <div className="leading-tight text-right">
+            <div className="hidden xl:block leading-tight text-right">
               <div className="text-xs font-bold text-slate-800 flex items-center gap-1" dir="rtl">
                 <span>{session.displayName}</span>
                 {session.authSource === 'supabase' && (
@@ -220,14 +241,91 @@ export function HeaderNav({
 
           <button
             onClick={onLogout}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-transparent hover:border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="p-2 xl:px-3 xl:py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-transparent hover:border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             title={isAr ? 'تسجيل الخروج' : 'Sign Out'}
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{isAr ? 'خروج' : 'Logout'}</span>
+            <span className="hidden xl:inline">{isAr ? 'خروج' : 'Logout'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="lg:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/70 transition-colors cursor-pointer"
+            aria-label={isAr ? 'قائمة التنقل' : 'Toggle navigation menu'}
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </div>
+
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-t border-slate-200/80 bg-white px-4 py-3 space-y-3 shadow-lg animate-fade-in-up">
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-1">
+              {isAr ? 'مسار الوردية' : 'Shift Workflow'}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {workflowTabs.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => handleSelectTab(tab.id)}
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-sky-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 truncate">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{tab.label}</span>
+                    </span>
+                    {tab.count !== undefined && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                          isActive ? 'bg-white/20 text-white' : 'bg-white text-slate-700'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5 pt-2 border-t border-slate-100">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-1">
+              {isAr ? 'النظام والمراجع' : 'System & References'}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {systemTabs.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => handleSelectTab(tab.id)}
+                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-sky-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }
