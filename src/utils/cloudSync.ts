@@ -9,6 +9,7 @@ import type {
   PharmacistSession,
   RegimenItem,
   SavedPatientRecord,
+  StatOrderStatus,
   UserProfileRecord,
 } from '../types/pharmacy';
 import { normalizeFormularyDrug } from './storage';
@@ -487,6 +488,49 @@ export async function setPatientDischargeStatus(
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
+    .select()
+    .single();
+
+  if (error) {
+    return { record: null, error: error.message };
+  }
+  return { record: data as SavedPatientRecord, error: null };
+}
+
+export async function updatePatientRegimenStatStatus(
+  patientId: string,
+  regimenId: string,
+  nextStatus: StatOrderStatus,
+  currentRegimen: RegimenItem[],
+  actorName: string
+): Promise<{ record: SavedPatientRecord | null; error: string | null }> {
+  if (!supabase) {
+    return { record: null, error: 'Supabase غير متصل.' };
+  }
+  const nowIso = new Date().toISOString();
+  const nextRegimen = currentRegimen.map((item) => {
+    if (item.regimenId !== regimenId) return item;
+    const prepared = new Set(item.preparedSlots || []);
+    if (nextStatus === 'Prepared' || nextStatus === 'Delivered') {
+      prepared.add(1);
+    }
+    return {
+      ...item,
+      statStatus: nextStatus,
+      preparedSlots: Array.from(prepared).sort((a, b) => a - b),
+      lastModifiedBy: actorName,
+      lastModifiedAt: nowIso,
+      lastChangeNote: `STAT → ${nextStatus}`,
+    };
+  });
+
+  const { data, error } = await supabase
+    .from('patient_regimens')
+    .update({
+      regimen: nextRegimen,
+      updated_at: nowIso,
+    })
+    .eq('id', patientId)
     .select()
     .single();
 

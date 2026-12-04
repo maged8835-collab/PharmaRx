@@ -27,6 +27,7 @@ import {
   type FormularyDrug,
   type PatientInfo,
   type SavedPatientRecord,
+  type StatOrderStatus,
   type UILang,
 } from '../types/pharmacy';
 import { BatchNeedsView } from './BatchNeedsView';
@@ -47,6 +48,11 @@ interface PatientsBoardProps {
   onCreatePatient: (patient: PatientInfo) => Promise<void>;
   onImportPatientsCsv: (e: ChangeEvent<HTMLInputElement>) => void;
   onToggleDischarge: (record: SavedPatientRecord, dischargedAt: string | null) => void;
+  onUpdateStatStatus: (
+    patientRecord: SavedPatientRecord,
+    regimenId: string,
+    nextStatus: StatOrderStatus
+  ) => Promise<void>;
   onDeletePatient: (id: string) => void;
   onForceUnlock: (id: string) => void;
   onExportShiftCsv: (filteredPatients: SavedPatientRecord[]) => void;
@@ -77,6 +83,7 @@ export function PatientsBoard({
   onCreatePatient,
   onImportPatientsCsv,
   onToggleDischarge,
+  onUpdateStatStatus,
   onDeletePatient,
   onForceUnlock,
   onExportShiftCsv,
@@ -435,6 +442,7 @@ export function PatientsBoard({
           formulary={formulary}
           lang={lang}
           onOpenPatient={onOpenPatient}
+          onUpdateStatStatus={onUpdateStatStatus}
         />
       ) : isLoading ? (
         <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center text-sm font-bold text-slate-500 animate-pulse">

@@ -24,40 +24,41 @@
 
 ## 2. Phase 1 — Critical Fixes & UI/UX Polish (Priority: High)
 
-- [ ] **Fix Responsive Navigation & Header Overflow**
+- [x] **Fix Responsive Navigation & Header Overflow**
   - **Issue:** On mobile (`375×812`), the top `<nav>` collapses into an unusable narrow scrollable strip. On desktop (`1440×900`), opening a patient expands the header from 5 to 7 tabs, clipping `References` and `Admin` offscreen.
-  - **Solution:** Refactor top navigation into a responsive collapsible Sidebar / Mobile Drawer (or clean bottom nav on mobile) so all tabs remain accessible regardless of screen width.
-- [ ] **Complete `EN` / `AR` Bilingual Localization**
-  - **Issue:** Switching to `EN` leaves Arabic strings in the New Patient modal, patient cards (`متاح`, `3 علاجات`, `فتح ملف المريض`), 24h prep instructions, Zebra print instructions, and all `Admin` sub-tabs (`سجل النشاطات`, `إدارة الصيادلة`, `كل المرضى`, `إيقاف`, `فتح الشيت`).
-  - **Solution:** Audit all components and extract remaining hardcoded Arabic strings into the i18n dictionary.
-- [ ] **Fix Shift Date Filter Toggle (`كل الأيام` / Date-Only)**
-  - **Issue:** Clicking `كل الأيام` switches to `YYYY-MM-DD Only` and hides active patients with 0 doses scheduled for that exact date, which is counterintuitive.
-  - **Solution:** Clarify toggle labeling (e.g., segmented control: `All Active` vs `Scheduled Today`) and preserve clear empty-state messaging.
-- [ ] **Fix Minor Form & Hydration Issues**
-  - Fix `Day` (`D`) age input border clipping inside the New Patient modal.
-  - Replace the brief `0 Meds` flash post-login with a proper skeleton/loading state until Supabase hydration completes.
+  - **Solution:** Refactored top navigation into a responsive collapsible Mobile Drawer + compact desktop 7-tab layout (`HeaderNav.tsx`) so all tabs remain accessible regardless of screen width.
+- [x] **Complete `EN` / `AR` Bilingual Localization**
+  - **Issue:** Switching to `EN` left Arabic strings in the New Patient modal, patient cards, 24h prep instructions, Zebra print instructions, and `Admin` sub-tabs.
+  - **Solution:** Localized `PatientsBoard.tsx`, `AdminDashboard.tsx`, `PatientRegimenSheet.tsx`, and `ThermalLabelsView.tsx` into `EN` / `AR`.
+- [x] **Fix Shift Date Filter Toggle (`كل الأيام` / Date-Only)**
+  - **Issue:** Clicking `كل الأيام` switched to `YYYY-MM-DD Only` and hid active patients with 0 doses scheduled for that exact date.
+  - **Solution:** Replaced with clear segmented control (`All Active` vs `Scheduled YYYY-MM-DD`) and empty-state reset button.
+- [x] **Fix Minor Form & Hydration Issues**
+  - Fixed `Day` (`D`) age input border clipping inside the New Patient modal (`grid-cols-3` full-width age row).
+  - Replaced the brief `0 Meds` flash post-login with an animated skeleton pill (`isLoadingFormulary`) until Supabase hydration completes.
 
 ---
 
 ## 3. Phase 2 — Clinical & Operational Upgrades (Priority: Medium)
 
-- [ ] **24-Hour Batch Needs (`احتياجات الـ 24 ساعة`)**
-  - Aggregate total doses, syringe sizes (`5 mL`, `10 mL`, `20 mL`, `50 mL`), and diluent bottles (`NS`, `D5W`) per ward (`PICU`, `NICU`, etc.) for streamlined shift preparation.
-  - Ensure accurate diluent classification (do not count `D5W` preparations as `Saline`).
-- [ ] **Dedicated `STAT Orders` Tracker**
-  - Separate urgent/STAT orders from routine schedules with a live wait-time counter (`waiting Xh Ym`), status workflow (`Open` → `Prepared` → `Delivered`), and quick label printing.
-- [ ] **Interactive Y-Site IV Compatibility Checker**
-  - Upgrade static compatibility text notes into an interactive multi-drug Y-site matrix checker for concurrent infusions.
-- [ ] **Schwartz Bedside eGFR Calculator**
-  - Add an interactive pediatric eGFR calculator (Height + Serum Creatinine) inside the Patient Sheet / Renal Impairment drawer to back up the `References` tab guardrails.
+- [x] **24-Hour Batch Needs (`احتياجات الـ 24 ساعة`)**
+  - Aggregated total doses, syringe sizes (`5 mL`, `10 mL`, `20 mL`, `50 mL`), and diluent bottles (`NS`, `D5W`, `SWFI`, `Neat`) per ward in `batchNeeds.ts` & `BatchNeedsView.tsx` with CSV export.
+  - Verified accurate diluent classification (`D5W ONLY` never counted as `0.9% NS`).
+- [x] **Dedicated `STAT Orders` Tracker**
+  - Separated urgent/STAT orders in `StatOrdersView.tsx` with live wait-time counter (`waiting Xh Ym`), status workflow (`Open` → `Prepared` → `Delivered`), and quick `50×25mm` Zebra label printing.
+- [x] **Interactive Y-Site IV Compatibility Checker**
+  - Upgraded static compatibility checks with `checkPairwiseYSite` and interactive `YSiteMatrixModal.tsx` accessible from both `PatientRegimenSheet` and `ReferencesView`.
+- [x] **Schwartz Bedside eGFR Calculator**
+  - Added `calculateBedsideSchwartzEgfr` (`clinicalSafety.ts`) and interactive `SchwartzEgfrWidget.tsx` inside `PatientRegimenSheet` with 1-click Renal Impairment flagging.
 
 ---
 
-## 4. Phase 3 — Upcoming Modifications & Custom Requests (Backlog)
-> *This section is reserved for additional requirements and modifications to be added as we iterate.*
+## 4. Phase 3 — Upcoming Modifications & Custom Requests
 
-- [ ] *(Pending user additions)*
-- [ ] *(Pending user additions)*
+- [x] **Cloud-Synced STAT Order Workflow (Supabase)** — Synced `statStatus` (`Open` / `Prepared` / `Delivered`) on `patient_regimens` (`updatePatientRegimenStatStatus`) with activity audit logging (`UPDATE_STAT_STATUS`).
+- [x] **Regimen Change History (`سجل التعديلات`)** — Tracked `lastModifiedBy`, `lastModifiedAt`, and `lastChangeNote` per medication item with a collapsible audit panel in `PatientRegimenSheet.tsx`.
+- [x] **Documentation Sync** — Updated `PEDIASURGRX_ROADMAP.md` and `PLATFORM_REPORT.md` after Phases 1–3.
+- [ ] **Barcode / QR Code on Thermal Labels (BCMA)** — Optional future scanner integration.
 
 ---
 

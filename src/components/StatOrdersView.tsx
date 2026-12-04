@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Printer, Truck, Zap } from 'lucide-react';
+import { CheckCircle2, Clock, Cloud, Loader2, Printer, Truck, Zap } from 'lucide-react';
 import type {
   ComputedRegimenItem,
   FormularyDrug,
   PatientInfo,
   SavedPatientRecord,
+  StatOrderStatus,
   ThermalSticker,
   UILang,
 } from '../types/pharmacy';
 import { buildThermalStickers, computePatientRegimen } from '../utils/calculations';
 import { isPatientDischarged } from '../utils/patientLifecycle';
 import { PrintPortal } from './PrintPortal';
-
-export type StatOrderStatus = 'Open' | 'Prepared' | 'Delivered';
 
 interface StatOrderRow {
   key: string;
@@ -27,9 +26,12 @@ interface StatOrdersViewProps {
   formulary: FormularyDrug[];
   lang: UILang;
   onOpenPatient: (record: SavedPatientRecord) => void;
+  onUpdateStatStatus: (
+    patientRecord: SavedPatientRecord,
+    regimenId: string,
+    nextStatus: StatOrderStatus
+  ) => Promise<void>;
 }
-
-const STAT_STORAGE_KEY = 'pediasurgrx_stat_status_v1';
 
 function parseOrderTimestampMs(rec: SavedPatientRecord, startTime?: string): number {
   if (rec.base_date && startTime) {
@@ -56,18 +58,12 @@ export function StatOrdersView({
   formulary,
   lang,
   onOpenPatient,
+  onUpdateStatStatus,
 }: StatOrdersViewProps) {
   const isAr = lang === 'ar';
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [statusFilter, setStatusFilter] = useState<'All' | StatOrderStatus>('All');
-  const [statStatusMap, setStatStatusMap] = useState<Record<string, StatOrderStatus>>(() => {
-    try {
-      const raw = localStorage.getItem(STAT_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as Record<string, StatOrderStatus>) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [updatingKey, setUpdatingKey] = useState<string | null>(null);
   const [printSticker, setPrintSticker] = useState<ThermalSticker | null>(null);
 
   useEffect(() => {
@@ -108,24 +104,18 @@ export function StatOrdersView({
     return rows.sort((a, b) => a.orderedAtMs - b.orderedAtMs);
   }, [patients, formulary]);
 
-  const setOrderStatus = (key: string, next: StatOrderStatus) => {
-    setStatStatusMap((prev) => {
-      const updated = { ...prev, [key]: next };
-      try {
-        localStorage.setItem(STAT_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // Ignore storage quota errors
-      }
-      return updated;
-    });
+  const setOrderStatus = async (row: StatOrderRow, next: StatOrderStatus) => {
+    setUpdatingKey(row.key);
+    await onUpdateStatStatus(row.patientRecord, row.item.regimenId, next);
+    setUpdatingKey(null);
   };
 
   const filteredOrders = useMemo(() => {
     if (statusFilter === 'All') return statOrders;
     return statOrders.filter(
-      (row) => (statStatusMap[row.key] || 'Open') === statusFilter
+      (row) => (row.item.statStatus || 'Open') === statusFilter
     );
-  }, [statOrders, statusFilter, statStatusMap]);
+  }, [statOrders, statusFilter]);
 
   const handlePrintStatLabel = (sticker: ThermalSticker | null) => {
     if (!sticker) return;
@@ -162,10 +152,13 @@ export function StatOrdersView({
                 ? `متابعة أوامر الطوارئ (STAT Orders: ${statOrders.length})`
                 : `STAT Orders Queue (${statOrders.length})`}
             </h3>
-            <p className="text-xs text-slate-500">
-              {isAr
-                ? 'فصل الجرعات الفورية عن الجدول الروتيني مع عداد الانتظار وطباعة الملصق الفوري'
-                : 'Urgent STAT doses separated from routine schedules with live wait tracker'}
+            <p className="text-xs text-slate-500 flex items-center gap-1.5">
+              <Cloud className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+              <span>
+                {isAr
+                  ? 'مزامنة سحابية لحظية عبر Supabase — يتابعها جميع صيادلة الوردية'
+                  : 'Cloud-synced via Supabase across all shift pharmacists with live wait tracker'}
+              </span>
             </p>
           </div>
         </div>
@@ -197,7 +190,8 @@ export function StatOrdersView({
       ) : (
         <div className="space-y-3">
           {filteredOrders.map((row) => {
-            const status = statStatusMap[row.key] || 'Open';
+            const status: StatOrderStatus = row.item.statStatus || 'Open';
+            const isUpdating = updatingKey === row.key;
             const waitLabel = formatWaitDuration(row.orderedAtMs, nowMs, isAr);
 
             return (
@@ -236,10 +230,14 @@ export function StatOrdersView({
 
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[11px] font-bold">
+                    {isUpdating && (
+                      <Loader2 className="w-3.5 h-3.5 text-sky-600 animate-spin mx-1.5" />
+                    )}
                     <button
                       type="button"
-                      onClick={() => setOrderStatus(row.key, 'Open')}
-                      className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                      disabled={isUpdating}
+                      onClick={() => setOrderStatus(row, 'Open')}
+                      className={`px-2.5 py-1 rounded-lg cursor-pointer disabled:opacity-50 ${
                         status === 'Open' ? 'bg-rose-600 text-white' : 'text-slate-600'
                       }`}
                     >
@@ -247,8 +245,9 @@ export function StatOrdersView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setOrderStatus(row.key, 'Prepared')}
-                      className={`px-2.5 py-1 rounded-lg cursor-pointer inline-flex items-center gap-1 ${
+                      disabled={isUpdating}
+                      onClick={() => setOrderStatus(row, 'Prepared')}
+                      className={`px-2.5 py-1 rounded-lg cursor-pointer disabled:opacity-50 inline-flex items-center gap-1 ${
                         status === 'Prepared' ? 'bg-amber-500 text-white' : 'text-slate-600'
                       }`}
                     >
@@ -257,8 +256,9 @@ export function StatOrdersView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setOrderStatus(row.key, 'Delivered')}
-                      className={`px-2.5 py-1 rounded-lg cursor-pointer inline-flex items-center gap-1 ${
+                      disabled={isUpdating}
+                      onClick={() => setOrderStatus(row, 'Delivered')}
+                      className={`px-2.5 py-1 rounded-lg cursor-pointer disabled:opacity-50 inline-flex items-center gap-1 ${
                         status === 'Delivered' ? 'bg-emerald-600 text-white' : 'text-slate-600'
                       }`}
                     >

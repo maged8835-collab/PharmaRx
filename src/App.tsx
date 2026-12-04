@@ -15,6 +15,7 @@ import type {
   PharmacistSession,
   RegimenItem,
   SavedPatientRecord,
+  StatOrderStatus,
   StickerSize,
   SyncStatus,
   UILang,
@@ -42,6 +43,7 @@ import {
   setPatientDischargeStatus,
   signOutSupabase,
   updatePatientInCloud,
+  updatePatientRegimenStatStatus,
   upsertMedicationToSupabase,
 } from './utils/cloudSync';
 import {
@@ -463,6 +465,7 @@ export default function App() {
 
   const handleAddDrugToPatientSheet = (calculatedDrug: AutoFilledDrug) => {
     if (isReadOnlyLock) return;
+    const nowIso = new Date().toISOString();
     const newEntry: RegimenItem = {
       regimenId: `${calculatedDrug.id}_${Date.now()}`,
       drugId: calculatedDrug.id,
@@ -484,6 +487,9 @@ export default function App() {
       startTime: patient.defaultStartTime,
       stability: calculatedDrug.stability,
       reference: calculatedDrug.reference,
+      lastModifiedBy: session?.displayName || 'Pharmacist',
+      lastModifiedAt: nowIso,
+      lastChangeNote: `Added ${calculatedDrug.effectiveDosePerKg} ${calculatedDrug.doseUnit}/kg (${calculatedDrug.activeFrequency})`,
     };
 
     setPatientRegimen((prev) => [...prev, newEntry]);
@@ -497,8 +503,19 @@ export default function App() {
     value: string
   ) => {
     if (isReadOnlyLock) return;
+    const nowIso = new Date().toISOString();
     setPatientRegimen((prev) =>
-      prev.map((item) => (item.regimenId === regimenId ? { ...item, [field]: value } : item))
+      prev.map((item) =>
+        item.regimenId === regimenId
+          ? {
+              ...item,
+              [field]: value,
+              lastModifiedBy: session?.displayName || 'Pharmacist',
+              lastModifiedAt: nowIso,
+              lastChangeNote: `Updated ${field} → ${value}`,
+            }
+          : item
+      )
     );
   };
 
@@ -509,13 +526,21 @@ export default function App() {
 
   const handleToggleSlotPrepared = (regimenId: string, slotIndex: number) => {
     if (isReadOnlyLock) return;
+    const nowIso = new Date().toISOString();
     setPatientRegimen((prev) =>
       prev.map((item) => {
         if (item.regimenId !== regimenId) return item;
         const current = new Set(item.preparedSlots || []);
-        if (current.has(slotIndex)) current.delete(slotIndex);
-        else current.add(slotIndex);
-        return { ...item, preparedSlots: Array.from(current).sort((a, b) => a - b) };
+        const willBePrepared = !current.has(slotIndex);
+        if (willBePrepared) current.add(slotIndex);
+        else current.delete(slotIndex);
+        return {
+          ...item,
+          preparedSlots: Array.from(current).sort((a, b) => a - b),
+          lastModifiedBy: session?.displayName || 'Pharmacist',
+          lastModifiedAt: nowIso,
+          lastChangeNote: `Slot #${slotIndex} ${willBePrepared ? 'prepared' : 'unmarked'}`,
+        };
       })
     );
   };
@@ -782,6 +807,37 @@ export default function App() {
     );
   };
 
+  const handleUpdateStatStatus = async (
+    patientRecord: SavedPatientRecord,
+    regimenId: string,
+    nextStatus: StatOrderStatus
+  ) => {
+    const actor = session?.displayName || 'Pharmacist';
+    const { record, error } = await updatePatientRegimenStatStatus(
+      patientRecord.id,
+      regimenId,
+      nextStatus,
+      patientRecord.regimen || [],
+      actor
+    );
+    if (error || !record) {
+      showToast(`تعذر تحديث حالة STAT: ${error}`);
+      return;
+    }
+    setSharedPatients((prev) =>
+      prev.map((p) => (p.id === record.id ? record : p))
+    );
+    if (activePatientId === record.id) {
+      setPatientRegimen(Array.isArray(record.regimen) ? record.regimen : []);
+    }
+    logActivity(
+      session,
+      'UPDATE_STAT_STATUS',
+      `تحديث حالة STAT للمريض ${record.patient_name} إلى ${nextStatus}`
+    );
+    showToast(`تم تحديث حالة أمر STAT إلى ${nextStatus}`);
+  };
+
   const handleTabChange = async (nextTab: ActiveTab) => {
     if (nextTab === 'patients' && activePatientId) {
       await handleBackToPatients();
@@ -923,6 +979,7 @@ export default function App() {
                 onCreatePatient={handleCreateNewPatient}
                 onImportPatientsCsv={handleImportPatientsCsv}
                 onToggleDischarge={handleToggleDischarge}
+                onUpdateStatStatus={handleUpdateStatStatus}
                 onDeletePatient={handleDeleteSavedPatient}
                 onForceUnlock={handleForceUnlock}
                 onExportShiftCsv={handleExportShiftExcel}
