@@ -501,16 +501,11 @@ export function ThermalLabelsView({
                     </div>
 
                     <div
-                      className={`text-center font-extrabold tracking-tight leading-tight ${
+                      className={`text-center font-extrabold tracking-tight leading-tight truncate ${
                         isCompact ? 'text-[11px]' : 'text-base sm:text-lg'
                       }`}
                     >
-                      {sticker.highAlert && (
-                        <span className="inline-block border border-black px-1 text-[8px] mr-1 align-middle">
-                          HIGH-ALERT
-                        </span>
-                      )}
-                      {sticker.drugDisplayName} {sticker.finalVolumeMl} ml
+                      {sticker.drugDisplayName} {sticker.finalVolumeMl}ml
                     </div>
 
                     <div
@@ -518,7 +513,7 @@ export function ThermalLabelsView({
                         isCompact ? 'text-[9px]' : 'text-xs sm:text-sm'
                       }`}
                     >
-                      {sticker.route} ({sticker.finalConcMgMl} {sticker.doseUnit}/ml)
+                      {sticker.route} ({sticker.finalConcMgMl}{sticker.doseUnit}/ml)
                     </div>
 
                     <div
@@ -528,7 +523,7 @@ export function ThermalLabelsView({
                     >
                       <span>{sticker.timeStr}</span>
                       <span>
-                        {sticker.doseMgPerKg} {sticker.doseUnit}/kg
+                        {sticker.doseMgPerKg}{sticker.doseUnit}/kg
                       </span>
                       <span>{sticker.dateStr}</span>
                     </div>
@@ -578,22 +573,14 @@ export function ThermalLabelsView({
                     className="text-center font-extrabold leading-tight truncate"
                     style={{ fontSize: isCompact ? '7.8pt' : '10.5pt' }}
                   >
-                    {sticker.highAlert && (
-                      <span
-                        className="inline-block border border-black px-0.5 mr-1 align-middle"
-                        style={{ fontSize: '5.5pt' }}
-                      >
-                        HIGH-ALERT
-                      </span>
-                    )}
-                    {sticker.drugDisplayName} {sticker.finalVolumeMl} ml
+                    {sticker.drugDisplayName} {sticker.finalVolumeMl}ml
                   </div>
 
                   <div
                     className="text-center font-semibold leading-none truncate"
                     style={{ fontSize: isCompact ? '6.2pt' : '8pt' }}
                   >
-                    {sticker.route} ({sticker.finalConcMgMl} {sticker.doseUnit}/ml)
+                    {sticker.route} ({sticker.finalConcMgMl}{sticker.doseUnit}/ml)
                   </div>
 
                   <div
@@ -602,7 +589,7 @@ export function ThermalLabelsView({
                   >
                     <span>{sticker.timeStr}</span>
                     <span>
-                      {sticker.doseMgPerKg} {sticker.doseUnit}/kg
+                      {sticker.doseMgPerKg}{sticker.doseUnit}/kg
                     </span>
                     <span>{sticker.dateStr}</span>
                   </div>

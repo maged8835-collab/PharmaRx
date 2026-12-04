@@ -108,6 +108,19 @@ export const APPROVED_WARDS = [
   'Ward',
 ] as const;
 
+export const IV_ROUTE_OPTIONS = [
+  'Over 15 min',
+  'Over 30 min',
+  'Over 1 hr',
+  'Over 2 hr',
+  'IV shot',
+  'IV Infusion',
+  'Continuous Infusion',
+  'SC Shot',
+  'IM',
+  'PO / SL',
+] as const;
+
 export interface PatientInfo {
   fullName: string;
   mrn: string;

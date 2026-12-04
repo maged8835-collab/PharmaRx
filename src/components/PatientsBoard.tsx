@@ -51,6 +51,7 @@ interface PatientsBoardProps {
   onOpenPatient: (record: SavedPatientRecord) => void;
   onCreatePatient: (patient: PatientInfo) => Promise<void>;
   onImportPatientsCsv: (e: ChangeEvent<HTMLInputElement>) => void;
+  onImportLegacyExcelFiles: (files: FileList) => void;
   onToggleDischarge: (record: SavedPatientRecord, dischargedAt: string | null) => void;
   onUpdateStatStatus: (
     patientRecord: SavedPatientRecord,
@@ -86,6 +87,7 @@ export function PatientsBoard({
   onOpenPatient,
   onCreatePatient,
   onImportPatientsCsv,
+  onImportLegacyExcelFiles,
   onToggleDischarge,
   onUpdateStatStatus,
   onDeletePatient,
@@ -346,6 +348,30 @@ export function PatientsBoard({
                 type="file"
                 accept=".csv"
                 onChange={onImportPatientsCsv}
+                className="hidden"
+              />
+            </label>
+
+            <label
+              className="px-3.5 py-2.5 rounded-2xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 flex items-center gap-1.5 cursor-pointer transition-colors"
+              title={
+                isAr
+                  ? 'استيراد شيت المريض من النظام القديم (.xlsx)'
+                  : 'Import legacy hospital patient Excel sheets (.xlsx)'
+              }
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>{isAr ? 'استيراد Excel قديم (.xlsx)' : 'Legacy Excel (.xlsx)'}</span>
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                multiple
+                onChange={(e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    onImportLegacyExcelFiles(e.target.files);
+                    e.target.value = '';
+                  }
+                }}
                 className="hidden"
               />
             </label>

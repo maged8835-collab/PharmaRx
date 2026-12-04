@@ -11,7 +11,13 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { AutoFilledDrug, FormularyDrug, FrequencyKey, UILang } from '../types/pharmacy';
+import {
+  IV_ROUTE_OPTIONS,
+  type AutoFilledDrug,
+  type FormularyDrug,
+  type FrequencyKey,
+  type UILang,
+} from '../types/pharmacy';
 import { FREQUENCY_CONFIG } from '../utils/calculations';
 
 interface AutoFillTableProps {
@@ -470,20 +476,12 @@ export function AutoFillTable({
                         onChange={(e) => onRouteChange(drug.id, e.target.value)}
                         className="w-full p-1.5 text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-lg outline-none"
                       >
-                        <option value="IV Shot">IV Shot</option>
-                        <option value="IV Infusion">IV Infusion</option>
-                        <option value="Continuous Infusion">Continuous Infusion</option>
-                        <option value="SC Shot">SC Shot</option>
-                        <option value="IM">IM</option>
-                        <option value="PO / SL">PO / SL</option>
-                        {![
-                          'IV Shot',
-                          'IV Infusion',
-                          'Continuous Infusion',
-                          'SC Shot',
-                          'IM',
-                          'PO / SL',
-                        ].includes(drug.route) && (
+                        {IV_ROUTE_OPTIONS.map((rt) => (
+                          <option key={rt} value={rt}>
+                            {rt}
+                          </option>
+                        ))}
+                        {!(IV_ROUTE_OPTIONS as readonly string[]).includes(drug.route) && (
                           <option value={drug.route}>{drug.route}</option>
                         )}
                       </select>

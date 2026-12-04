@@ -52,6 +52,11 @@ import {
   isMedicationActiveOnDate,
   isPatientDischarged,
 } from './utils/patientLifecycle';
+import {
+  convertParsedLegacyPatientToRegimen,
+  parseLegacyExcelArrayBuffer,
+  type ParsedLegacyPatient,
+} from './utils/legacyExcelImport';
 import { createEmptyPatient, normalizeFormularyDrug } from './utils/storage';
 
 const AutoFillTable = lazy(() =>
@@ -88,6 +93,11 @@ const AdminDashboard = lazy(() =>
 const ReferencesView = lazy(() =>
   import('./components/ReferencesView').then((m) => ({
     default: m.ReferencesView,
+  }))
+);
+const LegacyExcelImportModal = lazy(() =>
+  import('./components/LegacyExcelImportModal').then((m) => ({
+    default: m.LegacyExcelImportModal,
   }))
 );
 
@@ -257,6 +267,8 @@ export default function App() {
   const [addedFeedbackId, setAddedFeedbackId] = useState<string | null>(null);
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
   const [isPumpModalOpen, setIsPumpModalOpen] = useState(false);
+  const [pendingLegacyImports, setPendingLegacyImports] = useState<ParsedLegacyPatient[]>([]);
+  const [isImportingLegacyExcel, setIsImportingLegacyExcel] = useState(false);
   const [configToast, setConfigToast] = useState('');
   const [newDrugForm, setNewDrugForm] = useState<NewDrugFormState>(INITIAL_NEW_DRUG_FORM);
 
@@ -466,6 +478,59 @@ export default function App() {
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleImportLegacyExcelFiles = async (files: FileList) => {
+    try {
+      const parsedList: ParsedLegacyPatient[] = [];
+      for (const file of Array.from(files)) {
+        const buffer = await file.arrayBuffer();
+        const parsed = await parseLegacyExcelArrayBuffer(buffer, file.name, formulary);
+        parsedList.push(parsed);
+      }
+      if (parsedList.length > 0) {
+        setPendingLegacyImports(parsedList);
+      }
+    } catch (err) {
+      showToast(
+        `تعذر قراءة ملف Excel القديم: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  };
+
+  const handleConfirmLegacyImport = async (confirmedList: ParsedLegacyPatient[]) => {
+    if (!session?.userId || confirmedList.length === 0) return;
+    setIsImportingLegacyExcel(true);
+    const actor = session.displayName || 'Pharmacist';
+    const createdRecords: SavedPatientRecord[] = [];
+
+    for (const item of confirmedList) {
+      const { patient: patInfo, regimen } = convertParsedLegacyPatientToRegimen(
+        item,
+        formulary,
+        actor
+      );
+      const { record } = await savePatientToCloud(session.userId, patInfo, regimen);
+      if (record) createdRecords.push(record);
+    }
+
+    setIsImportingLegacyExcel(false);
+    setPendingLegacyImports([]);
+
+    if (createdRecords.length > 0) {
+      setSharedPatients((prev) => [...createdRecords, ...prev]);
+      logActivity(
+        session,
+        'IMPORT_LEGACY_EXCEL',
+        `استيراد ${createdRecords.length} ملف مريض من النظام القديم (.xlsx)`
+      );
+      showToast(`تم استيراد ${createdRecords.length} ملف مريض بنجاح!`);
+      if (createdRecords.length === 1) {
+        await handleOpenPatient(createdRecords[0]);
+      }
+    } else {
+      showToast('تعذر حفظ الملفات المستوردة في السحابة.');
+    }
   };
 
   const handleForceUnlock = async (patientId: string) => {
@@ -1020,6 +1085,7 @@ export default function App() {
                 onOpenPatient={handleOpenPatient}
                 onCreatePatient={handleCreateNewPatient}
                 onImportPatientsCsv={handleImportPatientsCsv}
+                onImportLegacyExcelFiles={handleImportLegacyExcelFiles}
                 onToggleDischarge={handleToggleDischarge}
                 onUpdateStatStatus={handleUpdateStatStatus}
                 onDeletePatient={handleDeleteSavedPatient}
@@ -1173,6 +1239,15 @@ export default function App() {
             setIsPumpModalOpen(false);
             setPumpInitialDrugName(null);
           }}
+        />
+
+        <LegacyExcelImportModal
+          isOpen={pendingLegacyImports.length > 0}
+          patients={pendingLegacyImports}
+          isImporting={isImportingLegacyExcel}
+          lang={lang}
+          onClose={() => setPendingLegacyImports([])}
+          onConfirmImport={handleConfirmLegacyImport}
         />
       </Suspense>
     </div>

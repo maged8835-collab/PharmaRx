@@ -18,13 +18,14 @@ import {
   StopCircle,
   Trash2,
 } from 'lucide-react';
-import type {
-  AutoFilledDrug,
-  ComputedRegimenItem,
-  FormularyDrug,
-  FrequencyKey,
-  PatientInfo,
-  UILang,
+import {
+  IV_ROUTE_OPTIONS,
+  type AutoFilledDrug,
+  type ComputedRegimenItem,
+  type FormularyDrug,
+  type FrequencyKey,
+  type PatientInfo,
+  type UILang,
 } from '../types/pharmacy';
 import {
   computeAutoFilledDrug,
@@ -681,20 +682,12 @@ export function PatientRegimenSheet({
                         onChange={(e) => onUpdateItem(item.regimenId, 'route', e.target.value)}
                         className="w-full p-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg disabled:opacity-60"
                       >
-                        <option value="IV Shot">IV Shot</option>
-                        <option value="IV Infusion">IV Infusion</option>
-                        <option value="Continuous Infusion">Continuous Infusion</option>
-                        <option value="SC Shot">SC Shot</option>
-                        <option value="IM">IM</option>
-                        <option value="PO / SL">PO / SL</option>
-                        {![
-                          'IV Shot',
-                          'IV Infusion',
-                          'Continuous Infusion',
-                          'SC Shot',
-                          'IM',
-                          'PO / SL',
-                        ].includes(item.route) && (
+                        {IV_ROUTE_OPTIONS.map((rt) => (
+                          <option key={rt} value={rt}>
+                            {rt}
+                          </option>
+                        ))}
+                        {!(IV_ROUTE_OPTIONS as readonly string[]).includes(item.route) && (
                           <option value={item.route}>{item.route}</option>
                         )}
                       </select>
