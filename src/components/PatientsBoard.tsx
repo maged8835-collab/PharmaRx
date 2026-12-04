@@ -208,7 +208,7 @@ export function PatientsBoard({
   return (
     <div className="space-y-5">
       {/* Top Toolbar */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] p-5 space-y-4">
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] p-5 space-y-4 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20">
@@ -412,19 +412,19 @@ export function PatientsBoard({
               )}
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full min-w-0">
                 {wards.map((ward) => (
                   <button
                     key={ward}
                     onClick={() => setSelectedWard(ward)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
                       selectedWard === ward
                         ? 'bg-sky-600 text-white shadow-sm'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
-                    <span>{ward}</span>
+                    <span className="max-w-[140px] truncate">{ward}</span>
                     <span
                       className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
                         selectedWard === ward

@@ -438,10 +438,23 @@ export default function App() {
   const handleImportPatientsCsv = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !session?.userId) return;
+    if (/\.(xlsx|xls)$/i.test(file.name)) {
+      if (e.target.files) {
+        void handleImportLegacyExcelFiles(e.target.files);
+      }
+      e.target.value = '';
+      return;
+    }
     const uid = session.userId;
     const reader = new FileReader();
     reader.onload = async (ev) => {
       const text = String(ev.target?.result || '');
+      if (text.startsWith('PK') || /\u0000/.test(text.slice(0, 500))) {
+        showToast(
+          'هذا ملف Excel ثنائي وليس CSV — يرجى استخدام زر "استيراد Excel قديم (.xlsx)".'
+        );
+        return;
+      }
       const lines = text
         .split(/\r?\n/)
         .map((l) => l.trim())

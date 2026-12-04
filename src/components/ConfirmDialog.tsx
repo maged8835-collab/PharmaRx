@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 
 interface ConfirmDialogProps {
@@ -21,11 +22,11 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   if (!isOpen) return null;
 
-  return (
+  const dialog = (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div
         dir="rtl"
-        className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 space-y-4 animate-scale-in"
+        className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 space-y-4 animate-scale-in overflow-hidden"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -42,7 +43,9 @@ export function ConfirmDialog({
           </button>
         </div>
 
-        <p className="text-xs text-slate-600 leading-relaxed font-medium">{message}</p>
+        <p className="text-xs text-slate-600 leading-relaxed font-medium break-words [overflow-wrap:anywhere] max-h-40 overflow-y-auto">
+          {message}
+        </p>
 
         <div className="flex justify-end gap-2 pt-2">
           <button
@@ -63,4 +66,6 @@ export function ConfirmDialog({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }
