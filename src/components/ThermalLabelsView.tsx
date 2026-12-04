@@ -352,39 +352,39 @@ export function ThermalLabelsView({
 
       {/* Zebra ZD220 Print Checklist */}
       <div
-        className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2 print:hidden"
+        className="bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 rounded-2xl px-4 py-2.5 text-xs text-amber-950 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2 print:hidden"
         dir={isAr ? 'rtl' : 'ltr'}
       >
         <div className="flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
           {isAr ? (
             <span>
               <strong>إعدادات طابعة Zebra ZD220 (تُضبط مرة واحدة في المتصفح):</strong> اختر{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Barcode-3TH</code>
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Barcode-3TH</code>
               ، واجعل الاتجاه{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Portrait</code>
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Portrait</code>
               ، ومن{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">More settings</code>{' '}
-              اجعل <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Margins: None</code>{' '}
-              و <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Scale: 100</code>{' '}
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">More settings</code>{' '}
+              اجعل <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Margins: None</code>{' '}
+              و <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Scale: 100</code>{' '}
               وألغِ{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Headers and footers</code>.
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Headers and footers</code>.
             </span>
           ) : (
             <span>
               <strong>Zebra ZD220 Browser Print Settings (Set once):</strong> Select{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Barcode-3TH</code>, set
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Barcode-3TH</code>, set
               Orientation{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Portrait</code>, and under{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">More settings</code> set{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Margins: None</code>,{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Scale: 100</code>, and
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Portrait</code>, and under{' '}
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">More settings</code> set{' '}
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Margins: None</code>,{' '}
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Scale: 100</code>, and
               uncheck{' '}
-              <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono">Headers and footers</code>.
+              <code className="bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 rounded font-mono">Headers and footers</code>.
             </span>
           )}
         </div>
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
           <CheckCircle2 className="w-3.5 h-3.5" />
           <span>Zebra ZD220 Ready</span>
         </span>

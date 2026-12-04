@@ -1,4 +1,5 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Archive,
@@ -105,6 +106,15 @@ export function PatientsBoard({
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isNewModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsNewModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isNewModalOpen]);
   const [isCreating, setIsCreating] = useState(false);
   const [pendingDeletePatient, setPendingDeletePatient] = useState<SavedPatientRecord | null>(
     null
@@ -410,11 +420,11 @@ export function PatientsBoard({
                   }`}
                   title={
                     isAr
-                      ? `عرض المرضى المجدولين ليوم ${shiftDate} فقط`
-                      : `Show only patients scheduled for ${shiftDate}`
+                      ? `عرض المرضى المجدولين لوردية ${shiftDate} فقط`
+                      : `Show only patients scheduled for ${shiftDate} shift`
                   }
                 >
-                  {shiftDate.slice(5)}
+                  {isAr ? `وردية ${shiftDate.slice(5)}` : `Shift ${shiftDate.slice(5)}`}
                 </button>
               </div>
 
@@ -488,10 +498,10 @@ export function PatientsBoard({
           onUpdateStatStatus={onUpdateStatStatus}
         />
       ) : isLoading ? (
-        <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center text-sm font-bold text-slate-500 animate-pulse">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-12 text-center text-sm font-bold text-slate-500 dark:text-slate-400 animate-pulse">
           {isAr
-            ? 'جاري تحميل ملفات المرضى من Supabase...'
-            : 'Loading patient files from Supabase...'}
+            ? 'جاري تحميل ملفات المرضى...'
+            : 'Loading patient files...'}
         </div>
       ) : filteredPatients.length === 0 ? (
         <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center space-y-3">
@@ -656,7 +666,7 @@ export function PatientsBoard({
                         </span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         <span>{isAr ? 'متاح' : 'Available'}</span>
                       </span>
@@ -667,14 +677,14 @@ export function PatientsBoard({
                   <div>
                     <h3
                       dir="auto"
-                      className="text-base font-extrabold text-slate-900 leading-snug truncate"
+                      className="text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug truncate"
                     >
                       {rec.patient_name}
                     </h3>
-                    <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 font-mono">
+                    <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono">
                       <span>MRN: {rec.mrn || '—'}</span>
                       <span>•</span>
-                      <span className="font-extrabold text-sky-700">
+                      <span className="font-extrabold text-sky-700 dark:text-sky-400">
                         {rec.weight_kg} kg
                       </span>
                     </div>
@@ -682,7 +692,7 @@ export function PatientsBoard({
 
                   {/* Clinical Tags */}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200/70">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/70">
                       <Pill className="w-3.5 h-3.5" />
                       <span>
                         {isAr ? `${medCount} علاجات` : `${medCount} meds`}
@@ -690,20 +700,20 @@ export function PatientsBoard({
                     </span>
 
                     {isNeonate && (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-extrabold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
                         <AlertTriangle className="w-3 h-3" />
-                        NICU
+                        {isAr ? 'حديث ولادة ≤28د' : 'Neonate ≤28d'}
                       </span>
                     )}
 
                     {rec.renal_impairment && (
-                      <span className="px-2 py-1 rounded-xl text-[11px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
+                      <span className="px-2 py-1 rounded-xl text-[11px] font-extrabold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
                         Renal
                       </span>
                     )}
 
                     {getPatientDischargeDate(rec) && (
-                      <span className="px-2 py-1 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+                      <span className="px-2 py-1 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-mono">
                         {isAr
                           ? `خروج: ${getPatientDischargeDate(rec)}`
                           : `Discharged: ${getPatientDischargeDate(rec)}`}
@@ -783,184 +793,192 @@ export function PatientsBoard({
       )}
 
       {/* New Patient Modal */}
-      {isNewModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 animate-scale-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">
-                  {isAr
-                    ? '+ إضافة ملف مريض جديد للوردية'
-                    : '+ Add New Shift Patient'}
-                </h3>
-                <p className="text-xs text-slate-500" dir={isAr ? 'rtl' : 'ltr'}>
-                  {isAr
-                    ? 'سيتم فتح ملف المريض فوراً لتجهيز علاجاته'
-                    : 'Patient sheet will open immediately for regimen entry'}
-                </p>
-              </div>
-              <button
-                onClick={() => setIsNewModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSubmit} className="space-y-3">
-              <div>
-                <label
-                  className="block text-xs font-bold text-slate-700 mb-1"
-                  dir={isAr ? 'rtl' : 'ltr'}
-                >
-                  {isAr ? 'اسم المريض بالكامل*' : 'Patient Full Name*'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  dir="auto"
-                  value={newForm.fullName}
-                  onChange={(e) => setNewForm({ ...newForm, fullName: e.target.value })}
-                  placeholder={isAr ? 'مثال: براء محمد عبدالسلام' : 'e.g. Omar Mohamed'}
-                  className="w-full p-2.5 text-sm font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2.5">
+      {isNewModalOpen &&
+        createPortal(
+          <div
+            onClick={() => setIsNewModalOpen(false)}
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl max-w-lg w-full p-6 space-y-4 animate-scale-in max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    MRN / ID
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+                    {isAr
+                      ? '+ إضافة ملف مريض جديد للوردية'
+                      : '+ Add New Shift Patient'}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400" dir={isAr ? 'rtl' : 'ltr'}>
+                    {isAr
+                      ? 'سيتم فتح ملف المريض فوراً لتجهيز علاجاته'
+                      : 'Patient sheet will open immediately for regimen entry'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsNewModalOpen(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateSubmit} className="space-y-3">
+                <div>
+                  <label
+                    className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                    dir={isAr ? 'rtl' : 'ltr'}
+                  >
+                    {isAr ? 'اسم المريض بالكامل*' : 'Patient Full Name*'}
                   </label>
                   <input
                     type="text"
-                    value={newForm.mrn}
-                    onChange={(e) => setNewForm({ ...newForm, mrn: e.target.value })}
-                    placeholder="20234098"
-                    className="w-full p-2 text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    {isAr ? 'القسم (Ward)' : 'Ward'}
-                  </label>
-                  <select
-                    value={newForm.ward || 'PICU'}
-                    onChange={(e) => setNewForm({ ...newForm, ward: e.target.value })}
-                    className="w-full p-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl"
-                  >
-                    {APPROVED_WARDS.map((w) => (
-                      <option key={w} value={w}>
-                        {w}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-extrabold text-sky-700 mb-1">
-                    Weight (kg)*
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0.3"
                     required
-                    value={newForm.weightKg}
-                    onChange={(e) => setNewForm({ ...newForm, weightKg: e.target.value })}
-                    className="w-full p-2 text-sm font-mono font-black bg-sky-50 border-2 border-sky-500 rounded-xl"
+                    autoFocus
+                    dir="auto"
+                    value={newForm.fullName}
+                    onChange={(e) => setNewForm({ ...newForm, fullName: e.target.value })}
+                    placeholder={isAr ? 'مثال: براء محمد عبدالسلام' : 'e.g. Omar Mohamed'}
+                    className="w-full p-2.5 text-sm font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-sky-500"
                   />
                 </div>
-              </div>
 
-              <div className="space-y-2.5">
-                <div className="bg-slate-50 border border-slate-200 px-3 py-2.5 rounded-xl text-xs space-y-1.5">
-                  <div className="font-bold text-slate-600">
-                    {isAr ? 'العمر (سنوات / شهور / أيام)' : 'Age (Years / Months / Days)'}
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                      MRN / ID
+                    </label>
+                    <input
+                      type="text"
+                      value={newForm.mrn}
+                      onChange={(e) => setNewForm({ ...newForm, mrn: e.target.value })}
+                      placeholder="20234098"
+                      className="w-full p-2 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-sky-500"
+                    />
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <label className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2 py-1 focus-within:border-sky-500">
-                      <input
-                        type="number"
-                        min="0"
-                        placeholder="0"
-                        value={newForm.ageYears ?? ''}
-                        onChange={(e) => setNewForm({ ...newForm, ageYears: e.target.value })}
-                        className="w-full min-w-0 bg-transparent font-mono font-bold text-center outline-none"
-                      />
-                      <span className="text-[11px] font-bold text-slate-500 shrink-0">
-                        {isAr ? 'سنة' : 'Yr'}
-                      </span>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                      {isAr ? 'القسم (Ward)' : 'Ward'}
                     </label>
-                    <label className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2 py-1 focus-within:border-sky-500">
-                      <input
-                        type="number"
-                        min="0"
-                        max="11"
-                        placeholder="0"
-                        value={newForm.ageMonths ?? ''}
-                        onChange={(e) => setNewForm({ ...newForm, ageMonths: e.target.value })}
-                        className="w-full min-w-0 bg-transparent font-mono font-bold text-center outline-none"
-                      />
-                      <span className="text-[11px] font-bold text-slate-500 shrink-0">
-                        {isAr ? 'شهر' : 'Mo'}
-                      </span>
+                    <select
+                      value={newForm.ward || 'PICU'}
+                      onChange={(e) => setNewForm({ ...newForm, ward: e.target.value })}
+                      className="w-full p-2 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-sky-500"
+                    >
+                      {APPROVED_WARDS.map((w) => (
+                        <option key={w} value={w}>
+                          {w}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-sky-700 dark:text-sky-400 mb-1">
+                      Weight (kg)*
                     </label>
-                    <label className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2 py-1 focus-within:border-sky-500">
-                      <input
-                        type="number"
-                        min="0"
-                        max="30"
-                        placeholder="0"
-                        value={newForm.ageDays ?? ''}
-                        onChange={(e) => setNewForm({ ...newForm, ageDays: e.target.value })}
-                        className="w-full min-w-0 bg-transparent font-mono font-bold text-center outline-none"
-                      />
-                      <span className="text-[11px] font-bold text-slate-500 shrink-0">
-                        {isAr ? 'يوم' : 'Day'}
-                      </span>
-                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.3"
+                      required
+                      value={newForm.weightKg}
+                      onChange={(e) => setNewForm({ ...newForm, weightKg: e.target.value })}
+                      className="w-full p-2 text-sm font-mono font-black bg-sky-50 dark:bg-sky-950/60 text-slate-900 dark:text-sky-200 border-2 border-sky-500 dark:border-sky-400 rounded-xl outline-none"
+                    />
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 px-3 py-2.5 rounded-xl cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(newForm.renalImpairment)}
-                    onChange={(e) =>
-                      setNewForm({ ...newForm, renalImpairment: e.target.checked })
-                    }
-                    className="rounded border-slate-300"
-                  />
-                  <span>{isAr ? 'قصور كلوي (Renal Impairment)' : 'Renal Impairment'}</span>
-                </label>
-              </div>
+                <div className="space-y-2.5">
+                  <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 rounded-xl text-xs space-y-1.5">
+                    <div className="font-bold text-slate-600 dark:text-slate-300">
+                      {isAr ? 'العمر (سنوات / شهور / أيام)' : 'Age (Years / Months / Days)'}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 focus-within:border-sky-500">
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder="0"
+                          value={newForm.ageYears ?? ''}
+                          onChange={(e) => setNewForm({ ...newForm, ageYears: e.target.value })}
+                          className="w-full min-w-0 bg-transparent text-slate-900 dark:text-slate-100 font-mono font-bold text-center outline-none"
+                        />
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                          {isAr ? 'سنة' : 'Yr'}
+                        </span>
+                      </label>
+                      <label className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 focus-within:border-sky-500">
+                        <input
+                          type="number"
+                          min="0"
+                          max="11"
+                          placeholder="0"
+                          value={newForm.ageMonths ?? ''}
+                          onChange={(e) => setNewForm({ ...newForm, ageMonths: e.target.value })}
+                          className="w-full min-w-0 bg-transparent text-slate-900 dark:text-slate-100 font-mono font-bold text-center outline-none"
+                        />
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                          {isAr ? 'شهر' : 'Mo'}
+                        </span>
+                      </label>
+                      <label className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 focus-within:border-sky-500">
+                        <input
+                          type="number"
+                          min="0"
+                          max="30"
+                          placeholder="0"
+                          value={newForm.ageDays ?? ''}
+                          onChange={(e) => setNewForm({ ...newForm, ageDays: e.target.value })}
+                          className="w-full min-w-0 bg-transparent text-slate-900 dark:text-slate-100 font-mono font-bold text-center outline-none"
+                        />
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                          {isAr ? 'يوم' : 'Day'}
+                        </span>
+                      </label>
+                    </div>
+                  </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsNewModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl cursor-pointer"
-                >
-                  {isAr ? 'إلغاء' : 'Cancel'}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCreating}
-                  className="px-5 py-2 text-xs font-extrabold bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white rounded-xl cursor-pointer"
-                >
-                  {isCreating
-                    ? isAr
-                      ? 'جاري الإنشاء...'
-                      : 'Creating...'
-                    : isAr
-                      ? 'إنشاء وفتح الملف'
-                      : 'Create & Open Sheet'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                  <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 rounded-xl cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(newForm.renalImpairment)}
+                      onChange={(e) =>
+                        setNewForm({ ...newForm, renalImpairment: e.target.checked })
+                      }
+                      className="rounded border-slate-300 dark:border-slate-600"
+                    />
+                    <span>{isAr ? 'قصور كلوي (Renal Impairment)' : 'Renal Impairment'}</span>
+                  </label>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsNewModalOpen(false)}
+                    className="px-4 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl cursor-pointer"
+                  >
+                    {isAr ? 'إلغاء' : 'Cancel'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isCreating}
+                    className="px-5 py-2 text-xs font-extrabold bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white rounded-xl cursor-pointer"
+                  >
+                    {isCreating
+                      ? isAr
+                        ? 'جاري الإنشاء...'
+                        : 'Creating...'
+                      : isAr
+                        ? 'إنشاء وفتح الملف'
+                        : 'Create & Open Sheet'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
 
       <ConfirmDialog
         isOpen={Boolean(pendingDischargePatient)}

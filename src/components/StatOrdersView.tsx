@@ -156,8 +156,8 @@ export function StatOrdersView({
               <Cloud className="w-3.5 h-3.5 text-sky-600 shrink-0" />
               <span>
                 {isAr
-                  ? 'مزامنة سحابية لحظية عبر Supabase — يتابعها جميع صيادلة الوردية'
-                  : 'Cloud-synced via Supabase across all shift pharmacists with live wait tracker'}
+                  ? 'مزامنة سحابية لحظية — يتابعها جميع صيادلة الوردية'
+                  : 'Live cloud-synced across all shift pharmacists with live wait tracker'}
               </span>
             </p>
           </div>
@@ -207,10 +207,10 @@ export function StatOrdersView({
                     <span className="text-sm font-black text-slate-900">
                       {row.item.genericName}
                     </span>
-                    <span className="font-mono text-xs font-extrabold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-lg">
+                    <span className="font-mono text-xs font-extrabold text-sky-800 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800/70 px-2 py-0.5 rounded-lg">
                       {row.item.finalDoseMg} {row.item.doseUnit} ({row.item.finalVolumeMl} mL)
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-mono">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 px-2 py-0.5 rounded-full font-mono">
                       <Clock className="w-3 h-3" />
                       {waitLabel}
                     </span>
@@ -279,7 +279,7 @@ export function StatOrdersView({
                   <button
                     type="button"
                     onClick={() => onOpenPatient(row.patientRecord)}
-                    className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70 text-xs font-bold cursor-pointer"
                   >
                     {isAr ? 'فتح الشيت' : 'Open Sheet'}
                   </button>
@@ -303,7 +303,7 @@ export function StatOrdersView({
               <span className="font-mono font-extrabold">{printSticker.mrn}</span>
             </div>
             <div
-              dir="rtl"
+              dir="auto"
               className="text-center font-bold leading-tight truncate"
               style={{ fontSize: '7pt' }}
             >

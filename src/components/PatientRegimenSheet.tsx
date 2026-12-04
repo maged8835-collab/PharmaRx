@@ -5,6 +5,8 @@ import {
   Beaker,
   Calculator,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FileSpreadsheet,
   Gauge,
@@ -90,6 +92,7 @@ export function PatientRegimenSheet({
   const [isMatrixOpen, setIsMatrixOpen] = useState(false);
   const [isSchwartzOpen, setIsSchwartzOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isAlertsCollapsed, setIsAlertsCollapsed] = useState(false);
 
   const regimenHistory = useMemo(
     () =>
@@ -135,7 +138,9 @@ export function PatientRegimenSheet({
               <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
               <span>
                 {isAr ? 'شيت العلاجات النشطة — ' : 'Patient Active Medication Sheet — '}
-                <span className="text-sky-800">{patient.fullName || 'Unnamed Patient'}</span>
+                <span dir="auto" className="text-sky-800 dark:text-sky-400">
+                  {patient.fullName || 'Unnamed Patient'}
+                </span>
               </span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -146,11 +151,11 @@ export function PatientRegimenSheet({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => setIsMatrixOpen(true)}
-              className="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 flex items-center gap-1.5 cursor-pointer"
             >
               <Grid3x3 className="w-3.5 h-3.5" />
               <span>{isAr ? 'مصفوفة Y-Site' : 'Y-Site Matrix'}</span>
@@ -348,20 +353,53 @@ export function PatientRegimenSheet({
 
       {/* IV Y-Site Compatibility & Clinical Guardrails */}
       {(compatibilityAlerts.length > 0 || clinicalGuardrails.length > 0) && (
-        <div className="space-y-2.5 animate-fade-in-up">
-          {compatibilityAlerts.map((alert) => (
+        <div className="space-y-2 animate-fade-in-up">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 text-xs">
+            <div className="flex items-center gap-2 font-extrabold text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                {isAr
+                  ? `تنبيهات التوافق الوريدي والسلامة السريرية (${compatibilityAlerts.length + clinicalGuardrails.length})`
+                  : `IV Y-Site & Clinical Safety Alerts (${compatibilityAlerts.length + clinicalGuardrails.length})`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAlertsCollapsed((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-900 dark:text-amber-200 cursor-pointer"
+            >
+              <span>
+                {isAlertsCollapsed
+                  ? isAr
+                    ? 'عرض التفاصيل'
+                    : 'Show Alerts'
+                  : isAr
+                    ? 'طي التنبيهات'
+                    : 'Collapse'}
+              </span>
+              {isAlertsCollapsed ? (
+                <ChevronDown className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
+
+          {!isAlertsCollapsed && (
+            <div className="space-y-2.5">
+              {compatibilityAlerts.map((alert) => (
             <div
               key={alert.id}
               dir="rtl"
               className={`rounded-2xl border p-4 flex items-start gap-3 shadow-2xs ${
                 alert.severity === 'critical'
-                  ? 'bg-rose-50 border-rose-300 text-rose-950'
-                  : 'bg-amber-50 border-amber-300 text-amber-950'
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800/70 text-rose-950 dark:text-rose-100'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/70 text-amber-950 dark:text-amber-100'
               }`}
             >
               <AlertOctagon
                 className={`w-5 h-5 shrink-0 mt-0.5 ${
-                  alert.severity === 'critical' ? 'text-rose-600' : 'text-amber-600'
+                  alert.severity === 'critical' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'
                 }`}
               />
               <div className="text-xs space-y-1">
@@ -375,7 +413,7 @@ export function PatientRegimenSheet({
                         ? 'تنبيه توافق وريدي (Y-Site):'
                         : 'IV Y-Site Compatibility Alert:'}
                   </span>
-                  <span className="bg-white/80 px-2 py-0.5 rounded border border-current/20 font-mono">
+                  <span className="bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 rounded border border-current/20 font-mono">
                     {alert.drugA} + {alert.drugB}
                   </span>
                 </div>
@@ -390,13 +428,13 @@ export function PatientRegimenSheet({
               dir="rtl"
               className={`rounded-2xl border p-4 flex items-start gap-3 shadow-2xs ${
                 guard.severity === 'critical'
-                  ? 'bg-rose-50 border-rose-300 text-rose-950'
-                  : 'bg-amber-50 border-amber-300 text-amber-950'
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800/70 text-rose-950 dark:text-rose-100'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/70 text-amber-950 dark:text-amber-100'
               }`}
             >
               <ShieldAlert
                 className={`w-5 h-5 shrink-0 mt-0.5 ${
-                  guard.severity === 'critical' ? 'text-rose-600' : 'text-amber-600'
+                  guard.severity === 'critical' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'
                 }`}
               />
               <div className="text-xs space-y-1">
@@ -407,6 +445,8 @@ export function PatientRegimenSheet({
               </div>
             </div>
           ))}
+            </div>
+          )}
         </div>
       )}
 

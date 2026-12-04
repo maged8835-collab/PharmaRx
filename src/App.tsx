@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ErrorInfo, type FormEvent, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { HeaderNav } from './components/HeaderNav';
 import { LoginPage } from './components/LoginPage';
@@ -119,6 +119,53 @@ const INITIAL_NEW_DRUG_FORM: NewDrugFormState = {
   maxSingleMg: 1000,
   frequency: 'q8h',
 };
+
+class ViewErrorBoundary extends Component<
+  { children: ReactNode; lang: UILang; resetKey: string },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Failed to load view' };
+  }
+
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('ViewErrorBoundary caught error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      const isAr = this.props.lang === 'ar';
+      return (
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-rose-200 dark:border-rose-800/70 p-8 text-center space-y-3 shadow-sm">
+          <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
+          <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+            {isAr ? 'تعذر تحميل هذه الواجهة' : 'Unable to load this view'}
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono max-w-md mx-auto break-words">
+            {this.state.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>{isAr ? 'إعادة تحميل الواجهة' : 'Reload View'}</span>
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -1077,13 +1124,14 @@ export default function App() {
           </div>
         )}
 
-        <Suspense
-          fallback={
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center text-sm font-bold text-slate-500 animate-pulse">
-              جاري تحميل الواجهة...
-            </div>
-          }
-        >
+        <ViewErrorBoundary lang={lang} resetKey={activeTab}>
+          <Suspense
+            fallback={
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-12 text-center text-sm font-bold text-slate-500 dark:text-slate-400 animate-pulse">
+                {lang === 'ar' ? 'جاري تحميل الواجهة...' : 'Loading view...'}
+              </div>
+            }
+          >
           <div key={activeTab} className="animate-fade-in-up">
             {activeTab === 'patients' && (
               <PatientsBoard
@@ -1230,6 +1278,7 @@ export default function App() {
             )}
           </div>
         </Suspense>
+        </ViewErrorBoundary>
       </main>
 
       <Suspense fallback={null}>

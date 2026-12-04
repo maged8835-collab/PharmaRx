@@ -176,29 +176,29 @@ export function BatchNeedsView({
             <Droplets className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="bg-sky-50 border border-sky-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
-              <span className="font-extrabold text-sky-900">0.9% NS</span>
-              <span className="font-mono font-bold text-sky-800">
-                {summary.diluents.NS.volumeMl}mL ({summary.diluents.NS.bottles100Ml})
+            <div className="bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800/70 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <span className="font-extrabold text-sky-900 dark:text-sky-200">0.9% NS</span>
+              <span className="font-mono font-bold text-sky-800 dark:text-sky-300">
+                {summary.diluents.NS.volumeMl} mL ({summary.diluents.NS.bottles100Ml} × 100 mL)
               </span>
             </div>
-            <div className="bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
-              <span className="font-extrabold text-amber-900">D5W</span>
-              <span className="font-mono font-bold text-amber-800">
-                {summary.diluents.D5W.volumeMl}mL ({summary.diluents.D5W.bottles100Ml})
+            <div className="bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <span className="font-extrabold text-amber-900 dark:text-amber-200">D5W</span>
+              <span className="font-mono font-bold text-amber-800 dark:text-amber-300">
+                {summary.diluents.D5W.volumeMl} mL ({summary.diluents.D5W.bottles100Ml} × 100 mL)
               </span>
             </div>
-            <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
-              <span className="font-extrabold text-indigo-900">SWFI</span>
-              <span className="font-mono font-bold text-indigo-800">
-                {summary.diluents.SWFI.volumeMl}mL
+            <div className="bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/70 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <span className="font-extrabold text-indigo-900 dark:text-indigo-200">SWFI</span>
+              <span className="font-mono font-bold text-indigo-800 dark:text-indigo-300">
+                {summary.diluents.SWFI.volumeMl} mL
               </span>
             </div>
-            <div className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
-              <span className="font-extrabold text-slate-700">
+            <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <span className="font-extrabold text-slate-700 dark:text-slate-200">
                 {isAr ? 'جاهز' : 'Neat'}
               </span>
-              <span className="font-mono font-bold text-slate-700">
+              <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
                 {summary.diluents.Undiluted.doses} {isAr ? 'جرعة' : 'doses'}
               </span>
             </div>

@@ -198,7 +198,7 @@ export function AdminDashboard({
             {formularyCount}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            {isAr ? 'دواء على السحابة' : 'Cloud medications'}
+            {isAr ? 'مادة فعالة في الدليل' : 'Formulary entries'}
           </div>
         </div>
 
@@ -477,7 +477,7 @@ export function AdminDashboard({
               <tbody className="divide-y divide-slate-100">
                 {allPatients.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/80">
-                    <td className="py-3 px-4 font-bold text-slate-900" dir="rtl">
+                    <td className="py-3 px-4 font-bold text-slate-900" dir="auto">
                       {rec.patient_name}
                     </td>
                     <td className="py-3 px-4 font-mono text-slate-600">

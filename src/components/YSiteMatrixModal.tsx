@@ -1,7 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertOctagon, AlertTriangle, CheckCircle2, Grid3x3, Plus, Search, X } from 'lucide-react';
 import type { FormularyDrug, UILang } from '../types/pharmacy';
 import { checkPairwiseYSite, type PairwiseYSiteResult } from '../utils/clinicalSafety';
+
+const NON_IV_PATTERN =
+  /\b(topical|cream|ointment|gel|ophthalmic|eye\s*drops?|ear\s*drops?|otic|oral|po|syrup|suspension|tablet|capsule|rectal|suppository|inhaled|inhalation|nebulizer|nasal|spray|lotion)\b/i;
+
+function isIvMatrixEligible(name: string, formularyItem?: FormularyDrug): boolean {
+  if (NON_IV_PATTERN.test(name)) return false;
+  if (!formularyItem) return true;
+  return (
+    !NON_IV_PATTERN.test(formularyItem.route || '') &&
+    !NON_IV_PATTERN.test(formularyItem.category || '')
+  );
+}
 
 export interface MatrixDrugItem {
   id: string;
@@ -34,16 +47,30 @@ export function YSiteMatrixModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const formularyByName = new Map(
+      formulary.map((f) => [f.genericName.toLowerCase(), f])
+    );
     const dedup = new Map<string, MatrixDrugItem>();
     for (const d of initialDrugs) {
-      if (!dedup.has(d.genericName.toLowerCase())) {
-        dedup.set(d.genericName.toLowerCase(), d);
+      const key = d.genericName.toLowerCase();
+      if (!isIvMatrixEligible(d.genericName, formularyByName.get(key))) continue;
+      if (!dedup.has(key)) {
+        dedup.set(key, d);
       }
     }
     setSelectedDrugs(Array.from(dedup.values()));
     setSelectedDetail(null);
     setSearchQuery('');
-  }, [isOpen, initialDrugs]);
+  }, [isOpen, initialDrugs, formulary]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const searchMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -52,6 +79,7 @@ export function YSiteMatrixModal({
     return formulary
       .filter(
         (d) =>
+          isIvMatrixEligible(d.genericName, d) &&
           d.genericName.toLowerCase().includes(q) &&
           !selectedNames.has(d.genericName.toLowerCase())
       )
@@ -75,21 +103,27 @@ export function YSiteMatrixModal({
     setSelectedDetail(null);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-scale-in">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+  return createPortal(
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-scale-in"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
               <Grid3x3 className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
                 {isAr
                   ? 'مصفوفة التوافق الوريدي التفاعلية (Y-Site Compatibility Matrix)'
                   : 'Interactive IV Y-Site Compatibility Matrix'}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isAr
                   ? 'أضف الأدوية المتزامنة لفحص التعارض الوريدي واضغط على أي خلية لعرض التوصية السريرية'
                   : 'Add concurrent IV medications and click any cell for clinical guidance'}
@@ -99,7 +133,7 @@ export function YSiteMatrixModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -117,7 +151,7 @@ export function YSiteMatrixModal({
                 ? 'أضف مادة فعالة للمقارنة (مثال: Ceftriaxone, Calcium, Furosemide)...'
                 : 'Add Active Ingredient to compare (e.g. Ceftriaxone, Calcium, Furosemide)...'
             }
-            className="w-full pl-10 pr-4 py-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:border-sky-500 outline-none"
+            className="w-full pl-10 pr-4 py-2.5 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-2xl focus:bg-white dark:focus:bg-slate-900 focus:border-sky-500 outline-none"
           />
           {searchMatches.length > 0 && (
             <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
@@ -126,10 +160,10 @@ export function YSiteMatrixModal({
                   key={d.id}
                   type="button"
                   onClick={() => handleAddDrug(d)}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-xs font-bold text-slate-900 cursor-pointer"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 border border-sky-200 dark:border-sky-800 text-xs font-bold text-slate-900 dark:text-slate-100 cursor-pointer"
                 >
                   <span className="truncate">{d.genericName}</span>
-                  <Plus className="w-3.5 h-3.5 text-sky-700 shrink-0" />
+                  <Plus className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400 shrink-0" />
                 </button>
               ))}
             </div>
@@ -141,13 +175,13 @@ export function YSiteMatrixModal({
           {selectedDrugs.map((d) => (
             <span
               key={d.genericName}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
             >
               <span>{d.genericName}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveDrug(d.genericName)}
-                className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -157,15 +191,15 @@ export function YSiteMatrixModal({
 
         {/* Legend */}
         <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>C = {isAr ? 'متوافق / بدون تعارض مسجل' : 'No Known Conflict'}</span>
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
             <AlertTriangle className="w-3.5 h-3.5" />
             <span>W = {isAr ? 'حذر / غسل اللاين بـ NS' : 'Caution / Flush Line'}</span>
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
             <AlertOctagon className="w-3.5 h-3.5" />
             <span>I = {isAr ? 'غير متوافق (لاين منفصل)' : 'Incompatible (Separate Line)'}</span>
           </span>
@@ -173,17 +207,17 @@ export function YSiteMatrixModal({
 
         {/* N x N Compatibility Matrix */}
         {selectedDrugs.length < 2 ? (
-          <div className="bg-slate-50 rounded-2xl border border-slate-200 p-8 text-center text-xs font-semibold text-slate-500">
+          <div className="bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
             {isAr
               ? 'أضف دواءين على الأقل لعرض مصفوفة التوافق.'
               : 'Add at least 2 medications to display the compatibility matrix.'}
           </div>
         ) : (
-          <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+          <div className="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-2xl">
             <table className="w-full border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="p-2.5 text-left font-extrabold text-slate-600 sticky left-0 bg-slate-50">
+                <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                  <th className="p-2.5 text-left font-extrabold text-slate-600 dark:text-slate-300 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800">
                     Medication
                   </th>
                   {selectedDrugs.map((col) => (
@@ -199,7 +233,7 @@ export function YSiteMatrixModal({
               <tbody className="divide-y divide-slate-100">
                 {selectedDrugs.map((row, rowIdx) => (
                   <tr key={row.genericName}>
-                    <td className="p-2.5 font-extrabold text-slate-900 bg-slate-50/70 sticky left-0 whitespace-nowrap">
+                    <td className="p-2.5 font-extrabold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 sticky left-0 z-10 whitespace-nowrap">
                       {row.genericName}
                     </td>
                     {selectedDrugs.map((col, colIdx) => {
@@ -276,6 +310,7 @@ export function YSiteMatrixModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

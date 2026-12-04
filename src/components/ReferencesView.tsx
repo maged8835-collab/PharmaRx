@@ -135,9 +135,9 @@ export function ReferencesView({ formulary, lang }: ReferencesViewProps) {
       {/* Clinical Disclaimer */}
       <div
         dir="rtl"
-        className="bg-amber-50 border border-amber-200 rounded-3xl p-5 flex items-start gap-3 text-amber-950 shadow-2xs"
+        className="bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 rounded-3xl p-5 flex items-start gap-3 text-amber-950 dark:text-amber-100 shadow-2xs"
       >
-        <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+        <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="text-xs space-y-1 leading-relaxed">
           <div className="font-extrabold text-sm">
             إخلاء المسؤولية الإكلينيكية (Clinical Disclaimer)
@@ -145,7 +145,7 @@ export function ReferencesView({ formulary, lang }: ReferencesViewProps) {
           <p>
             هذه المنصة أداة مساعدة للصيادلة الإكلينيكيين لتسريع الحسابات الوريدية وتقليل الأخطاء اليدوية، ولا تغني عن التقييم الإكلينيكي أو مراجعة بروتوكول المستشفى المعتمد، خاصة في حالات حديثي الولادة (NICU)، القصور الكلوي أو الكبدي، والتسريب الوريدي المركزي مقابل الطرفي.
           </p>
-          <p className="text-[11px] text-amber-800/90 pt-1" dir="ltr">
+          <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 pt-1" dir="ltr">
             This product uses publicly available data from the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services; NLM is not responsible for the product and does not endorse or recommend this or any other product.
           </p>
         </div>
@@ -201,11 +201,15 @@ export function ReferencesView({ formulary, lang }: ReferencesViewProps) {
       {/* Live Formulary Citation Breakdown */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)] p-5 sm:p-6 space-y-4">
         <div>
-          <h3 className="text-base font-extrabold text-slate-900">
-            توزيع المراجع داخل قاعدة الأدوية الحالية (Supabase)
+          <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+            {isAr
+              ? 'توزيع المراجع داخل الدليل الدوائي الحالي'
+              : 'Live Formulary Citation Breakdown'}
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5" dir="rtl">
-            إحصائية حية للمراجع المسجلة في حقل Reference لكل دواء في جدول medications
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5" dir={isAr ? 'rtl' : 'ltr'}>
+            {isAr
+              ? 'إحصائية حية للمراجع المسجلة لكل مادة فعالة في الدليل الدوائي'
+              : 'Live count of documented clinical references across active formulary entries'}
           </p>
         </div>
 

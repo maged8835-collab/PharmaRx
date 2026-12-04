@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Activity, Clock, Droplets, Gauge, Printer, X } from 'lucide-react';
 import type { PatientInfo } from '../types/pharmacy';
 import { calculateSyringePumpRate, type PumpRateUnit } from '../utils/clinicalSafety';
@@ -174,15 +175,30 @@ export function InfusionPumpModal({
     [patient.weightKg, drugAmount, amountUnit, syringeTotalMl, desiredRate, rateUnit]
   );
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handlePrintPumpLabel = () => {
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden animate-scale-in max-h-[92vh] overflow-y-auto">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-2xl w-full overflow-hidden animate-scale-in max-h-[92vh] overflow-y-auto text-slate-900 dark:text-slate-100"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-sky-950 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="bg-sky-500/20 border border-sky-400/30 p-2 rounded-xl">
@@ -268,12 +284,12 @@ export function InfusionPumpModal({
                 min="1"
                 value={syringeTotalMl}
                 onChange={(e) => setSyringeTotalMl(Number(e.target.value) || 50)}
-                className="w-full p-2 text-sm font-mono font-bold bg-slate-50 border border-slate-300 rounded-xl"
+                className="w-full p-2 text-sm font-mono font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl outline-none focus:border-sky-500"
               />
             </div>
 
             <div className="col-span-2 sm:col-span-1">
-              <label className="block text-[11px] font-bold text-sky-800 mb-1">
+              <label className="block text-[11px] font-bold text-sky-800 dark:text-sky-300 mb-1">
                 Target Dose Rate
               </label>
               <div className="flex gap-1">
@@ -283,12 +299,12 @@ export function InfusionPumpModal({
                   min="0"
                   value={desiredRate}
                   onChange={(e) => setDesiredRate(Number(e.target.value) || 0)}
-                  className="w-full p-2 text-sm font-mono font-black bg-sky-50 border-2 border-sky-600 text-sky-950 rounded-xl"
+                  className="w-full p-2 text-sm font-mono font-black bg-sky-50 dark:bg-slate-900 border-2 border-sky-600 dark:border-sky-500 text-sky-950 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 rounded-xl outline-none"
                 />
                 <select
                   value={rateUnit}
                   onChange={(e) => setRateUnit(e.target.value as PumpRateUnit)}
-                  className="p-2 text-xs font-bold bg-slate-100 border border-slate-300 rounded-xl"
+                  className="p-2 text-xs font-bold bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl outline-none"
                 >
                   <option value="mcg/kg/min">mcg/kg/min</option>
                   <option value="mcg/kg/hr">mcg/kg/hr</option>
@@ -449,6 +465,7 @@ export function InfusionPumpModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

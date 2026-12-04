@@ -231,7 +231,7 @@ export function HeaderNav({
               <div className="text-xs font-bold text-slate-800 flex items-center gap-1" dir="rtl">
                 <span>{session.displayName}</span>
                 {session.authSource === 'supabase' && (
-                  <span title="Supabase Cloud" className="inline-flex">
+                  <span title={isAr ? 'متصل بالسحابة' : 'Cloud Sync Active'} className="inline-flex">
                     <Cloud className="w-3 h-3 text-sky-600" />
                   </span>
                 )}
@@ -261,7 +261,7 @@ export function HeaderNav({
       </div>
 
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200/80 bg-white px-4 py-3 space-y-3 shadow-lg animate-fade-in-up">
+        <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-3 shadow-lg animate-fade-in-up">
           <div className="space-y-1.5">
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-1">
               {isAr ? 'مسار الوردية' : 'Shift Workflow'}
