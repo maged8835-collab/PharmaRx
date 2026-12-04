@@ -48,6 +48,8 @@ import {
 } from './utils/cloudSync';
 import {
   decodePatientAgeAndStatus,
+  hasActiveMedicationsOnDate,
+  isMedicationActiveOnDate,
   isPatientDischarged,
 } from './utils/patientLifecycle';
 import { createEmptyPatient, normalizeFormularyDrug } from './utils/storage';
@@ -317,14 +319,24 @@ export default function App() {
   ]);
 
   const computedPatientRegimen = useMemo(
-    () => computePatientRegimen(patientRegimen, formulary, patient),
-    [patientRegimen, formulary, patient]
+    () =>
+      computePatientRegimen(patientRegimen, formulary, {
+        ...patient,
+        baseDate: shiftDate,
+      }),
+    [patientRegimen, formulary, patient, shiftDate]
   );
 
-  const allThermalStickers = useMemo(
-    () => buildThermalStickers(computedPatientRegimen, patient, 'generic'),
-    [computedPatientRegimen, patient]
-  );
+  const allThermalStickers = useMemo(() => {
+    const activeForShift = computedPatientRegimen.filter((item) =>
+      isMedicationActiveOnDate(item, patient.baseDate, shiftDate)
+    );
+    return buildThermalStickers(
+      activeForShift,
+      { ...patient, baseDate: shiftDate },
+      'generic'
+    );
+  }, [computedPatientRegimen, patient, shiftDate]);
 
   const handleOpenPatient = async (rec: SavedPatientRecord) => {
     if (!session) return;
@@ -522,6 +534,38 @@ export default function App() {
   const handleRemoveRegimenItem = (regimenId: string) => {
     if (isReadOnlyLock) return;
     setPatientRegimen((prev) => prev.filter((item) => item.regimenId !== regimenId));
+  };
+
+  const handleToggleStopRegimenItem = (regimenId: string) => {
+    if (isReadOnlyLock) return;
+    const nowIso = new Date().toISOString();
+    let targetName = '';
+    let nextStopped = false;
+    setPatientRegimen((prev) =>
+      prev.map((item) => {
+        if (item.regimenId !== regimenId) return item;
+        targetName = item.genericName;
+        nextStopped = !item.isStopped;
+        return {
+          ...item,
+          isStopped: nextStopped,
+          stoppedAt: nextStopped ? shiftDate : undefined,
+          stoppedBy: nextStopped ? session?.displayName || 'Pharmacist' : undefined,
+          lastModifiedBy: session?.displayName || 'Pharmacist',
+          lastModifiedAt: nowIso,
+          lastChangeNote: nextStopped
+            ? `Stopped / Discontinued (${shiftDate})`
+            : 'Resumed recurring order',
+        };
+      })
+    );
+    if (targetName) {
+      showToast(
+        nextStopped
+          ? `تم إيقاف "${targetName}" ولن يتكرر في الورديات القادمة.`
+          : `تم استئناف "${targetName}" في جدول الورديات.`
+      );
+    }
   };
 
   const handleToggleSlotPrepared = (regimenId: string, slotIndex: number) => {
@@ -885,9 +929,7 @@ export default function App() {
         shiftDate={shiftDate}
         activeCount={sharedPatients.filter((p) => !isPatientDischarged(p)).length}
         dayShiftCount={
-          sharedPatients.filter(
-            (p) => !isPatientDischarged(p) && p.base_date === shiftDate
-          ).length
+          sharedPatients.filter((p) => hasActiveMedicationsOnDate(p, shiftDate)).length
         }
         dischargedCount={sharedPatients.filter((p) => isPatientDischarged(p)).length}
         lang={lang}
@@ -1060,6 +1102,7 @@ export default function App() {
                 onQuickAddDrug={handleAddDrugToPatientSheet}
                 onToggleSlotPrepared={handleToggleSlotPrepared}
                 onUpdateItem={handleUpdateRegimenItem}
+                onToggleStopItem={handleToggleStopRegimenItem}
                 onRemoveItem={handleRemoveRegimenItem}
               />
             )}

@@ -33,7 +33,11 @@ import {
 import { BatchNeedsView } from './BatchNeedsView';
 import { ConfirmDialog } from './ConfirmDialog';
 import { StatOrdersView } from './StatOrdersView';
-import { getPatientDischargeDate, isPatientDischarged } from '../utils/patientLifecycle';
+import {
+  getPatientDischargeDate,
+  hasActiveMedicationsOnDate,
+  isPatientDischarged,
+} from '../utils/patientLifecycle';
 
 interface PatientsBoardProps {
   patients: SavedPatientRecord[];
@@ -158,7 +162,15 @@ export function PatientsBoard({
   const filteredPatients = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return sectionPatients.filter((p) => {
-      if (dayFilterOnly && p.base_date !== shiftDate) return false;
+      if (dayFilterOnly) {
+        if (boardSection === 'discharged') {
+          if (p.base_date !== shiftDate && getPatientDischargeDate(p) !== shiftDate) {
+            return false;
+          }
+        } else if (!hasActiveMedicationsOnDate(p, shiftDate)) {
+          return false;
+        }
+      }
       const wardLabel = (p.ward || 'General').trim() || 'General';
       if (selectedWard !== 'All' && wardLabel !== selectedWard) return false;
       if (!q) return true;

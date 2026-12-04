@@ -159,6 +159,9 @@ export interface RegimenItem {
   reference: string;
   preparedSlots?: number[];
   statStatus?: StatOrderStatus;
+  isStopped?: boolean;
+  stoppedAt?: string;
+  stoppedBy?: string;
   lastModifiedBy?: string;
   lastModifiedAt?: string;
   lastChangeNote?: string;

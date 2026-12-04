@@ -10,10 +10,12 @@ import {
   Gauge,
   Grid3x3,
   History,
+  PlayCircle,
   Plus,
   Printer,
   Search,
   ShieldAlert,
+  StopCircle,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -57,6 +59,7 @@ interface PatientRegimenSheetProps {
     field: 'frequency' | 'startTime' | 'route',
     value: string
   ) => void;
+  onToggleStopItem?: (regimenId: string) => void;
   onRemoveItem: (regimenId: string) => void;
 }
 
@@ -75,6 +78,7 @@ export function PatientRegimenSheet({
   onQuickAddDrug,
   onToggleSlotPrepared,
   onUpdateItem,
+  onToggleStopItem,
   onRemoveItem,
 }: PatientRegimenSheetProps) {
   const isAr = lang === 'ar';
@@ -96,14 +100,19 @@ export function PatientRegimenSheet({
     [computedRegimen]
   );
 
-  const compatibilityAlerts = useMemo(
-    () => checkRegimenCompatibility(computedRegimen),
+  const activeRegimenOnly = useMemo(
+    () => computedRegimen.filter((item) => !item.isStopped),
     [computedRegimen]
   );
 
+  const compatibilityAlerts = useMemo(
+    () => checkRegimenCompatibility(activeRegimenOnly),
+    [activeRegimenOnly]
+  );
+
   const clinicalGuardrails = useMemo(
-    () => getPatientClinicalAlerts(patient, computedRegimen),
-    [patient, computedRegimen]
+    () => getPatientClinicalAlerts(patient, activeRegimenOnly),
+    [patient, activeRegimenOnly]
   );
 
   const quickSearchResults = useMemo(() => {
@@ -429,14 +438,24 @@ export function PatientRegimenSheet({
             return (
               <div
                 key={item.regimenId}
-                className={`bg-white rounded-3xl border shadow-[0_2px_16px_rgba(15,23,42,0.03)] p-5 sm:p-6 transition-all hover:shadow-[0_4px_20px_rgba(15,23,42,0.06)] ${
-                  item.highAlert ? 'border-rose-300/80' : 'border-slate-200/80'
+                className={`rounded-3xl border shadow-[0_2px_16px_rgba(15,23,42,0.03)] p-5 sm:p-6 transition-all hover:shadow-[0_4px_20px_rgba(15,23,42,0.06)] ${
+                  item.isStopped
+                    ? 'bg-slate-50/80 border-slate-300 opacity-75'
+                    : item.highAlert
+                      ? 'bg-white border-rose-300/80'
+                      : 'bg-white border-slate-200/80'
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-lg font-black text-slate-900">{item.genericName}</h3>
+                      <h3
+                        className={`text-lg font-black ${
+                          item.isStopped ? 'text-slate-500 line-through' : 'text-slate-900'
+                        }`}
+                      >
+                        {item.genericName}
+                      </h3>
                       <span className="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full font-mono">
                         {item.route} ({item.finalConcMgMl} {item.doseUnit}/mL)
                       </span>
@@ -444,6 +463,14 @@ export function PatientRegimenSheet({
                         <span className="inline-flex items-center gap-1 text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 px-2 py-0.5 rounded-full">
                           <AlertTriangle className="w-3 h-3" />
                           HIGH-ALERT
+                        </span>
+                      )}
+                      {item.isStopped && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-extrabold bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-0.5 rounded-full">
+                          <StopCircle className="w-3 h-3 text-rose-600" />
+                          {isAr
+                            ? `موقوف ${item.stoppedAt || ''} • لا يتكرر`
+                            : `Stopped ${item.stoppedAt || ''} • Won't Repeat`}
                         </span>
                       )}
                     </div>
@@ -519,6 +546,39 @@ export function PatientRegimenSheet({
                           <span>Pump</span>
                         </button>
                       )}
+
+                    {!isReadOnly && onToggleStopItem && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleStopItem(item.regimenId)}
+                        className={`px-2.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-1 cursor-pointer transition-colors ${
+                          item.isStopped
+                            ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                        }`}
+                        title={
+                          item.isStopped
+                            ? isAr
+                              ? 'استئناف التكرار في الورديات القادمة'
+                              : 'Resume recurring order'
+                            : isAr
+                              ? 'إيقاف وعدم التكرار في الورديات القادمة'
+                              : 'Stop recurring order (discontinue)'
+                        }
+                      >
+                        {item.isStopped ? (
+                          <>
+                            <PlayCircle className="w-3.5 h-3.5" />
+                            <span>{isAr ? 'استئناف' : 'Resume'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <StopCircle className="w-3.5 h-3.5" />
+                            <span>{isAr ? 'إيقاف' : 'Stop'}</span>
+                          </>
+                        )}
+                      </button>
+                    )}
 
                     {!isReadOnly && (
                       <button

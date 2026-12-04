@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Layers, Printer } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  CheckSquare,
+  Layers,
+  Printer,
+  Square,
+} from 'lucide-react';
 import {
   APPROVED_WARDS,
   type FormularyDrug,
@@ -10,7 +17,11 @@ import {
   type UILang,
 } from '../types/pharmacy';
 import { buildThermalStickers, computePatientRegimen } from '../utils/calculations';
-import { isPatientDischarged } from '../utils/patientLifecycle';
+import {
+  hasActiveMedicationsOnDate,
+  isMedicationActiveOnDate,
+  isPatientDischarged,
+} from '../utils/patientLifecycle';
 import { PrintPortal } from './PrintPortal';
 
 interface ThermalLabelsViewProps {
@@ -55,6 +66,11 @@ export function ThermalLabelsView({
   const [selectedWard, setSelectedWard] = useState<string>('PICU');
   const [shiftOnlyForAll, setShiftOnlyForAll] = useState<boolean>(true);
   const [singlePrintId, setSinglePrintId] = useState<string | null>(null);
+  const [selectedStickerIds, setSelectedStickerIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setSelectedStickerIds(new Set());
+  }, [printScope, selectedPatientId, selectedWard, shiftOnlyForAll, shiftDate]);
 
   useEffect(() => {
     if (activePatientId) {
@@ -77,22 +93,33 @@ export function ThermalLabelsView({
   );
 
   const scopedStickers = useMemo(() => {
+    const buildActiveStickersForRecord = (rec: SavedPatientRecord): ThermalSticker[] => {
+      const activeItems = (rec.regimen || []).filter((item) =>
+        isMedicationActiveOnDate(item, rec.base_date, shiftDate)
+      );
+      if (activeItems.length === 0) return [];
+      const pInfo: PatientInfo = {
+        fullName: rec.patient_name,
+        mrn: rec.mrn,
+        ward: rec.ward,
+        weightKg: rec.weight_kg,
+        baseDate: shiftDate,
+        defaultStartTime: rec.default_start_time,
+      };
+      const computed = computePatientRegimen(activeItems, formulary, pInfo);
+      return buildThermalStickers(computed, pInfo, 'generic').map((s) => ({
+        ...s,
+        stickerId: `${rec.id}_${s.stickerId}`,
+      }));
+    };
+
     if (printScope === 'patient') {
       if (hasActivePatient && selectedPatientId === activePatientId) {
         return stickers;
       }
       const target = activePatients.find((p) => p.id === selectedPatientId);
       if (!target) return [];
-      const pInfo: PatientInfo = {
-        fullName: target.patient_name,
-        mrn: target.mrn,
-        ward: target.ward,
-        weightKg: target.weight_kg,
-        baseDate: target.base_date,
-        defaultStartTime: target.default_start_time,
-      };
-      const computed = computePatientRegimen(target.regimen || [], formulary, pInfo);
-      return buildThermalStickers(computed, pInfo, 'generic');
+      return buildActiveStickersForRecord(target);
     }
 
     const targets =
@@ -101,21 +128,12 @@ export function ThermalLabelsView({
             (p) => (p.ward || '').toLowerCase() === selectedWard.toLowerCase()
           )
         : shiftOnlyForAll
-          ? activePatients.filter((p) => p.base_date === shiftDate)
+          ? activePatients.filter((p) => hasActiveMedicationsOnDate(p, shiftDate))
           : activePatients;
 
     const all: ThermalSticker[] = [];
     for (const rec of targets) {
-      const pInfo: PatientInfo = {
-        fullName: rec.patient_name,
-        mrn: rec.mrn,
-        ward: rec.ward,
-        weightKg: rec.weight_kg,
-        baseDate: rec.base_date,
-        defaultStartTime: rec.default_start_time,
-      };
-      const computed = computePatientRegimen(rec.regimen || [], formulary, pInfo);
-      all.push(...buildThermalStickers(computed, pInfo, 'generic'));
+      all.push(...buildActiveStickersForRecord(rec));
     }
     return all;
   }, [
@@ -131,10 +149,37 @@ export function ThermalLabelsView({
     formulary,
   ]);
 
-  const displayedStickers = useMemo(() => {
-    if (!singlePrintId) return scopedStickers;
-    return scopedStickers.filter((s) => s.stickerId === singlePrintId);
-  }, [scopedStickers, singlePrintId]);
+  const selectedCountInScope = useMemo(
+    () => scopedStickers.filter((s) => selectedStickerIds.has(s.stickerId)).length,
+    [scopedStickers, selectedStickerIds]
+  );
+
+  const printableStickers = useMemo(() => {
+    if (singlePrintId) {
+      return scopedStickers.filter((s) => s.stickerId === singlePrintId);
+    }
+    if (selectedCountInScope > 0) {
+      return scopedStickers.filter((s) => selectedStickerIds.has(s.stickerId));
+    }
+    return scopedStickers;
+  }, [scopedStickers, singlePrintId, selectedCountInScope, selectedStickerIds]);
+
+  const toggleSelectSticker = (stickerId: string) => {
+    setSelectedStickerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(stickerId)) next.delete(stickerId);
+      else next.add(stickerId);
+      return next;
+    });
+  };
+
+  const handleSelectAll = () => {
+    setSelectedStickerIds(new Set(scopedStickers.map((s) => s.stickerId)));
+  };
+
+  const handleClearSelection = () => {
+    setSelectedStickerIds(new Set());
+  };
 
   const handlePrintAll = () => {
     setSinglePrintId(null);
@@ -292,9 +337,13 @@ export function ThermalLabelsView({
             >
               <Printer className="w-4 h-4 text-sky-400" />
               <span>
-                {isAr
-                  ? `طباعة الكل (${scopedStickers.length})`
-                  : `Print All (${scopedStickers.length})`}
+                {selectedCountInScope > 0
+                  ? isAr
+                    ? `طباعة المحدد (${selectedCountInScope})`
+                    : `Print Selected (${selectedCountInScope})`
+                  : isAr
+                    ? `طباعة الكل (${scopedStickers.length})`
+                    : `Print All (${scopedStickers.length})`}
               </span>
             </button>
           </div>
@@ -357,17 +406,77 @@ export function ThermalLabelsView({
         </div>
       ) : (
         <>
+          {/* Multi-Select Toolbar */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
+            <div className="flex items-center gap-2">
+              <CheckSquare className="w-4 h-4 text-sky-600" />
+              <span className="font-bold text-slate-700">
+                {selectedCountInScope > 0
+                  ? isAr
+                    ? `تم تحديد ${selectedCountInScope} من ${scopedStickers.length} ملصق`
+                    : `${selectedCountInScope} of ${scopedStickers.length} labels selected`
+                  : isAr
+                    ? 'حدد ملصقات معينة للطباعة أو اطبع الكل مباشرة'
+                    : 'Select specific labels to print, or print all'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleSelectAll}
+                className="px-3 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold border border-sky-200 cursor-pointer"
+              >
+                {isAr ? 'تحديد الكل' : 'Select All'}
+              </button>
+              {selectedCountInScope > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearSelection}
+                  className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  {isAr ? 'إلغاء التحديد' : 'Clear'}
+                </button>
+              )}
+            </div>
+          </div>
+
           <div
             dir="ltr"
             className="flex flex-col items-center gap-4 max-w-xl mx-auto print:hidden"
           >
-            {displayedStickers.map((sticker) => {
+            {scopedStickers.map((sticker) => {
               const isCompact = rollDimensions.compact;
+              const isSelected = selectedStickerIds.has(sticker.stickerId);
               return (
-                <div key={sticker.stickerId} className="flex items-center gap-3">
+                <div
+                  key={sticker.stickerId}
+                  className={`flex items-center gap-3 p-2 rounded-2xl transition-all ${
+                    isSelected
+                      ? 'bg-sky-50/80 ring-2 ring-sky-500/70'
+                      : 'hover:bg-slate-100/60'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSelectSticker(sticker.stickerId)}
+                    className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-sky-600 text-white border-sky-600'
+                        : 'bg-white text-slate-500 border-slate-200 hover:text-sky-700'
+                    }`}
+                    title={isAr ? 'تحديد/إلغاء تحديد للطباعة' : 'Toggle label selection'}
+                  >
+                    {isSelected ? (
+                      <CheckSquare className="w-4 h-4" />
+                    ) : (
+                      <Square className="w-4 h-4" />
+                    )}
+                  </button>
+
                   <div
+                    onClick={() => toggleSelectSticker(sticker.stickerId)}
                     style={stickerDimensionStyle}
-                    className="border-2 border-black bg-white text-black font-sans px-2 py-1.5 shadow-2xs flex flex-col justify-between overflow-hidden"
+                    className="border-2 border-black bg-white text-black font-sans px-2 py-1.5 shadow-2xs flex flex-col justify-between overflow-hidden cursor-pointer"
                   >
                     <div
                       className={`flex items-center justify-between font-bold tracking-tight leading-none ${
@@ -440,7 +549,7 @@ export function ThermalLabelsView({
           </div>
 
           <PrintPortal>
-            {displayedStickers.map((sticker) => {
+            {printableStickers.map((sticker) => {
               const isCompact = rollDimensions.compact;
               return (
                 <div

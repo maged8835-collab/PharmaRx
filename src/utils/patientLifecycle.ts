@@ -1,4 +1,4 @@
-import type { PatientInfo, SavedPatientRecord } from '../types/pharmacy';
+import type { PatientInfo, RegimenItem, SavedPatientRecord } from '../types/pharmacy';
 
 export interface DecodedAgeAndStatus {
   ageYears: string;
@@ -68,4 +68,42 @@ export function shiftIsoDate(isoDate: string, deltaDays: number): string {
   if (!y || !m || !d) return new Date().toISOString().slice(0, 10);
   const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
   return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * Determines if a regimen order is active on `targetDate`.
+ * Recurring orders (q4h-q24h) repeat automatically across future shifts until explicitly stopped.
+ * STAT orders only apply on the patient's admission/order base date unless stopped.
+ */
+export function isMedicationActiveOnDate(
+  item: Pick<RegimenItem, 'frequency' | 'isStopped' | 'stoppedAt'>,
+  patientBaseDate: string,
+  targetDate: string
+): boolean {
+  if (item.frequency === 'Stat') {
+    return !item.isStopped && (!patientBaseDate || targetDate === patientBaseDate);
+  }
+
+  if (patientBaseDate && targetDate < patientBaseDate) {
+    return false;
+  }
+
+  if (item.isStopped) {
+    return Boolean(item.stoppedAt && targetDate < item.stoppedAt);
+  }
+
+  return true;
+}
+
+export function hasActiveMedicationsOnDate(
+  rec: SavedPatientRecord,
+  targetDate: string
+): boolean {
+  if (isPatientDischarged(rec)) return false;
+  if (!rec.regimen || rec.regimen.length === 0) {
+    return rec.base_date === targetDate;
+  }
+  return rec.regimen.some((item) =>
+    isMedicationActiveOnDate(item, rec.base_date, targetDate)
+  );
 }

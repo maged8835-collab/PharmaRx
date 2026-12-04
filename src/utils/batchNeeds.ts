@@ -1,6 +1,10 @@
 import type { FormularyDrug, PatientInfo, SavedPatientRecord } from '../types/pharmacy';
 import { computePatientRegimen, formatCleanNumber } from './calculations';
-import { isPatientDischarged } from './patientLifecycle';
+import {
+  hasActiveMedicationsOnDate,
+  isMedicationActiveOnDate,
+  isPatientDischarged,
+} from './patientLifecycle';
 
 export type DiluentBucket = 'NS' | 'D5W' | 'SWFI' | 'Undiluted' | 'Other';
 export type SyringeSizeBucket = '5mL' | '10mL' | '20mL' | '50mL';
@@ -131,7 +135,19 @@ export function computeBatchNeeds(
     ) {
       continue;
     }
-    if (options?.shiftDateOnly && rec.base_date !== options.shiftDateOnly) {
+    if (
+      options?.shiftDateOnly &&
+      !hasActiveMedicationsOnDate(rec, options.shiftDateOnly)
+    ) {
+      continue;
+    }
+
+    const activeRegimen = (rec.regimen || []).filter((item) =>
+      options?.shiftDateOnly
+        ? isMedicationActiveOnDate(item, rec.base_date, options.shiftDateOnly)
+        : !item.isStopped
+    );
+    if ((rec.regimen || []).length > 0 && activeRegimen.length === 0) {
       continue;
     }
 
@@ -141,11 +157,11 @@ export function computeBatchNeeds(
       mrn: rec.mrn,
       ward: rec.ward,
       weightKg: rec.weight_kg,
-      baseDate: rec.base_date,
+      baseDate: options?.shiftDateOnly || rec.base_date,
       defaultStartTime: rec.default_start_time,
     };
 
-    const computed = computePatientRegimen(rec.regimen || [], formulary, pInfo);
+    const computed = computePatientRegimen(activeRegimen, formulary, pInfo);
     for (const item of computed) {
       const dosesCount = item.scheduleSlots.length;
       const batchVol = item.finalVolumeMl * dosesCount;
