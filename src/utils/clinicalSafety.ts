@@ -17,23 +17,27 @@ interface IncompatibilityRule {
 const IV_INCOMPATIBILITY_RULES: IncompatibilityRule[] = [
   {
     id: 'ceftriaxone_calcium',
-    groupA: ['rocephin'],
-    groupB: ['ca_gluconate', 'ca_chloride'],
+    groupA: ['rocephin', 'ceftriaxone'],
+    groupB: ['ca_gluconate', 'ca_chloride', 'calcium'],
     severity: 'critical',
     message:
       'خطر ترسب قاتل (Calcium-Ceftriaxone Precipitate)! يمنع خلطهما أو حقنهما في نفس اللاين — استخدم لاين منفصل تماماً.',
   },
   {
     id: 'nahco3_catecholamines_ca',
-    groupA: ['nahco3'],
+    groupA: ['nahco3', 'bicarbonate'],
     groupB: [
       'ca_gluconate',
       'ca_chloride',
+      'calcium',
       'adrenaline',
+      'epinephrine',
       'levophed',
+      'norepinephrine',
       'dopamine',
       'dobutamine',
       'dormicum',
+      'midazolam',
       'amiodarone',
       'cordarone',
     ],
@@ -43,8 +47,17 @@ const IV_INCOMPATIBILITY_RULES: IncompatibilityRule[] = [
   },
   {
     id: 'lasix_y_site',
-    groupA: ['lasix'],
-    groupB: ['dormicum', 'gentamicin', 'vancocin', 'dopamine', 'dobutamine', 'milrinone'],
+    groupA: ['lasix', 'furosemide'],
+    groupB: [
+      'dormicum',
+      'midazolam',
+      'gentamicin',
+      'vancocin',
+      'vancomycin',
+      'dopamine',
+      'dobutamine',
+      'milrinone',
+    ],
     severity: 'warning',
     message:
       'عدم توافق وريدي (Y-site Incompatibility) مع Furosemide — اغسل الكانيولا بـ 0.9% NS قبل وبعد الحقن.',
@@ -52,7 +65,7 @@ const IV_INCOMPATIBILITY_RULES: IncompatibilityRule[] = [
   {
     id: 'heparin_y_site',
     groupA: ['heparin'],
-    groupB: ['vancocin', 'gentamicin', 'amikacin', 'dormicum', 'ciprofloxacin'],
+    groupB: ['vancocin', 'vancomycin', 'gentamicin', 'amikacin', 'dormicum', 'midazolam', 'ciprofloxacin'],
     severity: 'warning',
     message:
       'احتمال تعكر أو ترسب عند الالتقاء مع Heparin في نفس الوصلة (Y-site) — يفضل فصل اللاين أو الغسل بـ NS.',
@@ -60,7 +73,7 @@ const IV_INCOMPATIBILITY_RULES: IncompatibilityRule[] = [
   {
     id: 'phenytoin_y_site',
     groupA: ['phenytoin', 'epanutin'],
-    groupB: ['kcl', 'heparin', 'insulin', 'dobutamine', 'dormicum'],
+    groupB: ['kcl', 'potassium chloride', 'heparin', 'insulin', 'dobutamine', 'dormicum', 'midazolam'],
     severity: 'warning',
     message:
       'الفينيتوين حساس جداً للـ pH ويترسب بسهولة — يجب إعطاؤه في لاين مخصص بـ 0.9% NS فقط مع فلتر.',
@@ -276,5 +289,137 @@ export function calculateDrawUpVolume(
     drawDrugMl: formatCleanNumber(drawDrugMl),
     diluentToAddMl: formatCleanNumber(diluentToAddMl),
     isStockInsufficient: drawDrugMl > targetFinalVolumeMl && targetFinalVolumeMl > 0,
+  };
+}
+
+export interface PairwiseYSiteResult {
+  status: 'incompatible' | 'caution' | 'compatible';
+  messageAr: string;
+  messageEn: string;
+}
+
+const RULE_ENGLISH_MESSAGES: Record<string, string> = {
+  ceftriaxone_calcium:
+    'Fatal Calcium-Ceftriaxone precipitate risk! Contraindicated in the same line — use completely separate IV lines.',
+  nahco3_catecholamines_ca:
+    'Sodium Bicarbonate is chemically incompatible: precipitates calcium or inactivates catecholamines. Use separate line and flush thoroughly.',
+  lasix_y_site:
+    'Y-site incompatibility with Furosemide — flush cannula with 0.9% NS before and after administration.',
+  heparin_y_site:
+    'Potential turbidity/precipitation with Heparin at Y-site — prefer separate line or NS flush.',
+  phenytoin_y_site:
+    'Phenytoin is pH-sensitive and precipitates easily — infuse in a dedicated 0.9% NS line with inline filter.',
+};
+
+function matchesRuleTokens(
+  drug: { id: string; genericName: string },
+  tokens: string[]
+): boolean {
+  const hayId = drug.id.toLowerCase();
+  const hayName = drug.genericName.toLowerCase();
+  return tokens.some((t) => hayId.includes(t) || hayName.includes(t));
+}
+
+export function checkPairwiseYSite(
+  drugA: { id: string; genericName: string },
+  drugB: { id: string; genericName: string }
+): PairwiseYSiteResult {
+  if (
+    drugA.id.toLowerCase() === drugB.id.toLowerCase() &&
+    drugA.genericName.toLowerCase() === drugB.genericName.toLowerCase()
+  ) {
+    return {
+      status: 'compatible',
+      messageAr: 'نفس الدواء',
+      messageEn: 'Same medication',
+    };
+  }
+
+  for (const rule of IV_INCOMPATIBILITY_RULES) {
+    const matchAB =
+      matchesRuleTokens(drugA, rule.groupA) && matchesRuleTokens(drugB, rule.groupB);
+    const matchBA =
+      matchesRuleTokens(drugB, rule.groupA) && matchesRuleTokens(drugA, rule.groupB);
+    if (matchAB || matchBA) {
+      return {
+        status: rule.severity === 'critical' ? 'incompatible' : 'caution',
+        messageAr: rule.message,
+        messageEn: RULE_ENGLISH_MESSAGES[rule.id] || rule.message,
+      };
+    }
+  }
+
+  return {
+    status: 'compatible',
+    messageAr: 'لا يوجد تعارض مسجل في مصفوفة المنصة — يُنصح بالتحقق من تركيز التسريب الفعلي.',
+    messageEn: 'No known Y-site conflict in local matrix — verify final infusion concentration.',
+  };
+}
+
+export interface SchwartzEgfrResult {
+  egfr: number;
+  stageCode: 'G1' | 'G2' | 'G3' | 'G4' | 'G5';
+  stageLabelAr: string;
+  stageLabelEn: string;
+  needsRenalAdjustment: boolean;
+}
+
+export function calculateBedsideSchwartzEgfr(
+  heightCm: number,
+  serumCreatinineMgDl: number
+): SchwartzEgfrResult | null {
+  if (
+    !Number.isFinite(heightCm) ||
+    !Number.isFinite(serumCreatinineMgDl) ||
+    heightCm <= 0 ||
+    serumCreatinineMgDl <= 0
+  ) {
+    return null;
+  }
+
+  const egfr = formatCleanNumber((0.413 * heightCm) / serumCreatinineMgDl);
+
+  if (egfr >= 90) {
+    return {
+      egfr,
+      stageCode: 'G1',
+      stageLabelAr: 'وظيفة كلوية طبيعية (≥ 90)',
+      stageLabelEn: 'Normal / High GFR (≥ 90)',
+      needsRenalAdjustment: false,
+    };
+  }
+  if (egfr >= 60) {
+    return {
+      egfr,
+      stageCode: 'G2',
+      stageLabelAr: 'انخفاض طفيف (60–89)',
+      stageLabelEn: 'Mildly Decreased (60–89)',
+      needsRenalAdjustment: false,
+    };
+  }
+  if (egfr >= 30) {
+    return {
+      egfr,
+      stageCode: 'G3',
+      stageLabelAr: 'قصور كلوي متوسط — يُنصح بتعديل الجرعة',
+      stageLabelEn: 'Moderate CKD — Renal Adjustment Recommended',
+      needsRenalAdjustment: true,
+    };
+  }
+  if (egfr >= 15) {
+    return {
+      egfr,
+      stageCode: 'G4',
+      stageLabelAr: 'قصور كلوي شديد — تعديل الجرعة إلزامي',
+      stageLabelEn: 'Severe CKD — Renal Adjustment Required',
+      needsRenalAdjustment: true,
+    };
+  }
+  return {
+    egfr,
+    stageCode: 'G5',
+    stageLabelAr: 'فشل كلوي — مراجعة الجرعات والغسيل الكلوي',
+    stageLabelEn: 'Kidney Failure — Critical Dosing Review',
+    needsRenalAdjustment: true,
   };
 }

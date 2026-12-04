@@ -9,6 +9,7 @@ import {
   Lock,
   LockOpen,
   LogOut,
+  PackageCheck,
   Pill,
   Plus,
   RefreshCw,
@@ -19,18 +20,23 @@ import {
   UserPlus,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   APPROVED_WARDS,
+  type FormularyDrug,
   type PatientInfo,
   type SavedPatientRecord,
   type UILang,
 } from '../types/pharmacy';
+import { BatchNeedsView } from './BatchNeedsView';
 import { ConfirmDialog } from './ConfirmDialog';
+import { StatOrdersView } from './StatOrdersView';
 import { getPatientDischargeDate, isPatientDischarged } from '../utils/patientLifecycle';
 
 interface PatientsBoardProps {
   patients: SavedPatientRecord[];
+  formulary: FormularyDrug[];
   shiftDate: string;
   currentUserId?: string;
   isAdmin: boolean;
@@ -60,6 +66,7 @@ function isActivelyLockedByOther(
 
 export function PatientsBoard({
   patients,
+  formulary,
   shiftDate,
   currentUserId,
   isAdmin,
@@ -77,7 +84,9 @@ export function PatientsBoard({
   const isAr = lang === 'ar';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWard, setSelectedWard] = useState('All');
-  const [boardSection, setBoardSection] = useState<'active' | 'discharged'>('active');
+  const [boardSection, setBoardSection] = useState<'active' | 'batch' | 'stat' | 'discharged'>(
+    'active'
+  );
   const [dayFilterOnly, setDayFilterOnly] = useState(false);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -112,7 +121,16 @@ export function PatientsBoard({
     [patients]
   );
 
-  const sectionPatients = boardSection === 'active' ? activePatients : dischargedPatients;
+  const statOrdersCount = useMemo(
+    () =>
+      activePatients.reduce(
+        (sum, p) => sum + (p.regimen || []).filter((r) => r.frequency === 'Stat').length,
+        0
+      ),
+    [activePatients]
+  );
+
+  const sectionPatients = boardSection === 'discharged' ? dischargedPatients : activePatients;
 
   const wardCounts = useMemo(() => {
     const counts: Record<string, number> = { All: sectionPatients.length };
@@ -175,69 +193,99 @@ export function PatientsBoard({
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20">
               <Users className="w-5 h-5" />
             </div>
-            <div>
-              <button
-                onClick={() => setBoardSection('active')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
-                  boardSection === 'active'
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {isAr
-                  ? `المرضى النشطون (${activePatients.length})`
-                  : `Active Inpatients (${activePatients.length})`}
-              </button>
-              <button
-                onClick={() => setBoardSection('discharged')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all inline-flex items-center gap-1.5 ${
-                  boardSection === 'discharged'
-                    ? 'bg-slate-800 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <Archive className="w-3.5 h-3.5" />
-                <span>
-                  {isAr
-                    ? `سجل الخروج (${dischargedPatients.length})`
-                    : `Discharged (${dischargedPatients.length})`}
-                </span>
-              </button>
-              <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
-                  type="button"
-                  onClick={() => setDayFilterOnly(false)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all ${
-                    !dayFilterOnly
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                  onClick={() => setBoardSection('active')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
+                    boardSection === 'active'
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  {boardSection === 'discharged'
-                    ? isAr
-                      ? 'كل السجل'
-                      : 'All Archived'
-                    : isAr
-                      ? 'كل النشطين'
-                      : 'All Active'}
+                  {isAr
+                    ? `المرضى النشطون (${activePatients.length})`
+                    : `Active Inpatients (${activePatients.length})`}
                 </button>
                 <button
-                  type="button"
-                  onClick={() => setDayFilterOnly(true)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all ${
-                    dayFilterOnly
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                  onClick={() => setBoardSection('batch')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all inline-flex items-center gap-1.5 ${
+                    boardSection === 'batch'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
-                  title={
-                    isAr
-                      ? 'عرض المرضى المجدولين في يوم التقويم المحدد فقط'
-                      : 'Show only patients scheduled for the selected shift calendar date'
-                  }
                 >
-                  {isAr ? `مجدول ${shiftDate}` : `Scheduled ${shiftDate}`}
+                  <PackageCheck className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'احتياجات 24 ساعة' : '24h Batch Needs'}</span>
+                </button>
+                <button
+                  onClick={() => setBoardSection('stat')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all inline-flex items-center gap-1.5 ${
+                    boardSection === 'stat'
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>
+                    {isAr
+                      ? `أوامر STAT (${statOrdersCount})`
+                      : `STAT Orders (${statOrdersCount})`}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setBoardSection('discharged')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all inline-flex items-center gap-1.5 ${
+                    boardSection === 'discharged'
+                      ? 'bg-slate-800 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>
+                    {isAr
+                      ? `سجل الخروج (${dischargedPatients.length})`
+                      : `Discharged (${dischargedPatients.length})`}
+                  </span>
                 </button>
               </div>
+              {(boardSection === 'active' || boardSection === 'discharged') && (
+                <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setDayFilterOnly(false)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                      !dayFilterOnly
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {boardSection === 'discharged'
+                      ? isAr
+                        ? 'كل السجل'
+                        : 'All Archived'
+                      : isAr
+                        ? 'كل النشطين'
+                        : 'All Active'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDayFilterOnly(true)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                      dayFilterOnly
+                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title={
+                      isAr
+                        ? 'عرض المرضى المجدولين في يوم التقويم المحدد فقط'
+                        : 'Show only patients scheduled for the selected shift calendar date'
+                    }
+                  >
+                    {isAr ? `مجدول ${shiftDate}` : `Scheduled ${shiftDate}`}
+                  </button>
+                </div>
+              )}
               <p className="text-xs text-slate-500">
                 {isAr
                   ? 'اختر أي مريض للدخول على علاجاته أو إضافة أوامر جديدة — الملفات مشتركة مع قفل تلقائي لمنع التضارب'
@@ -293,87 +341,102 @@ export function PatientsBoard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-            <input
-              type="text"
-              dir={isAr ? 'rtl' : 'ltr'}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={
-                isAr
-                  ? 'ابحث باسم المريض، رقم الملف (MRN)، أو القسم...'
-                  : 'Search by patient name, MRN, or ward...'
-              }
-              className="w-full pl-10 pr-8 py-2.5 text-sm bg-slate-50/80 border border-slate-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {wards.map((ward) => (
+        {(boardSection === 'active' || boardSection === 'discharged') && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type="text"
+                dir={isAr ? 'rtl' : 'ltr'}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={
+                  isAr
+                    ? 'ابحث باسم المريض، رقم الملف (MRN)، أو القسم...'
+                    : 'Search by patient name, MRN, or ward...'
+                }
+                className="w-full pl-10 pr-8 py-2.5 text-sm bg-slate-50/80 border border-slate-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none"
+              />
+              {searchQuery && (
                 <button
-                  key={ward}
-                  onClick={() => setSelectedWard(ward)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
-                    selectedWard === ward
-                      ? 'bg-sky-600 text-white shadow-sm'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
                 >
-                  <span>{ward}</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {wards.map((ward) => (
+                  <button
+                    key={ward}
+                    onClick={() => setSelectedWard(ward)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
                       selectedWard === ward
-                        ? 'bg-white/20 text-white'
-                        : 'bg-slate-200/80 text-slate-600'
+                        ? 'bg-sky-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
-                    {wardCounts[ward] ?? 0}
-                  </span>
-                </button>
-              ))}
-            </div>
+                    <span>{ward}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                        selectedWard === ward
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-200/80 text-slate-600'
+                      }`}
+                    >
+                      {wardCounts[ward] ?? 0}
+                    </span>
+                  </button>
+                ))}
+              </div>
 
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-              <button
-                onClick={() => setViewMode('cards')}
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                  viewMode === 'cards'
-                    ? 'bg-white text-sky-700 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title={isAr ? 'عرض البطاقات' : 'Cards View'}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => setViewMode('table')}
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                  viewMode === 'table'
-                    ? 'bg-white text-sky-700 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title={isAr ? 'عرض الجدول المدمج' : 'Compact Table View'}
-              >
-                <List className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+                <button
+                  onClick={() => setViewMode('cards')}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    viewMode === 'cards'
+                      ? 'bg-white text-sky-700 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title={isAr ? 'عرض البطاقات' : 'Cards View'}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setViewMode('table')}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    viewMode === 'table'
+                      ? 'bg-white text-sky-700 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title={isAr ? 'عرض الجدول المدمج' : 'Compact Table View'}
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Patient Cards Grid */}
-      {isLoading ? (
+      {boardSection === 'batch' ? (
+        <BatchNeedsView
+          patients={patients}
+          formulary={formulary}
+          shiftDate={shiftDate}
+          lang={lang}
+        />
+      ) : boardSection === 'stat' ? (
+        <StatOrdersView
+          patients={patients}
+          formulary={formulary}
+          lang={lang}
+          onOpenPatient={onOpenPatient}
+        />
+      ) : isLoading ? (
         <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center text-sm font-bold text-slate-500 animate-pulse">
           {isAr
             ? 'جاري تحميل ملفات المرضى من Supabase...'

@@ -912,6 +912,7 @@ export default function App() {
             {activeTab === 'patients' && (
               <PatientsBoard
                 patients={sharedPatients}
+                formulary={formulary}
                 shiftDate={shiftDate}
                 currentUserId={session.userId}
                 isAdmin={session.role === 'Admin'}
@@ -996,6 +997,9 @@ export default function App() {
                   setPumpInitialDrugName(drugName);
                   setIsPumpModalOpen(true);
                 }}
+                onToggleRenalImpairment={(enabled) =>
+                  setPatient((prev) => ({ ...prev, renalImpairment: enabled }))
+                }
                 onQuickAddDrug={handleAddDrugToPatientSheet}
                 onToggleSlotPrepared={handleToggleSlotPrepared}
                 onUpdateItem={handleUpdateRegimenItem}

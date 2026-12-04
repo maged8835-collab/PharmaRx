@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculateBedsideSchwartzEgfr,
   calculateDrawUpVolume,
   calculateSyringePumpRate,
+  checkPairwiseYSite,
   checkRegimenCompatibility,
   getPatientClinicalAlerts,
 } from './clinicalSafety';
@@ -101,5 +103,41 @@ describe('Syringe pump mL/hr & Draw-Up helper', () => {
     expect(res.drawDrugMl).toBe(10);
     expect(res.diluentToAddMl).toBe(90);
     expect(res.isStockInsufficient).toBe(false);
+  });
+});
+
+describe('Bedside Schwartz eGFR & Pairwise Y-Site Checker', () => {
+  it('calculates Schwartz eGFR and classifies CKD stage accurately', () => {
+    const normal = calculateBedsideSchwartzEgfr(100, 0.4);
+    expect(normal?.egfr).toBe(103.2);
+    expect(normal?.stageCode).toBe('G1');
+    expect(normal?.needsRenalAdjustment).toBe(false);
+
+    const modCkd = calculateBedsideSchwartzEgfr(100, 1.0);
+    expect(modCkd?.egfr).toBe(41.3);
+    expect(modCkd?.stageCode).toBe('G3');
+    expect(modCkd?.needsRenalAdjustment).toBe(true);
+
+    expect(calculateBedsideSchwartzEgfr(0, 1)).toBeNull();
+  });
+
+  it('checks pairwise Y-site compatibility by genericName or ID', () => {
+    const critical = checkPairwiseYSite(
+      { id: 'custom_1', genericName: 'Ceftriaxone' },
+      { id: 'custom_2', genericName: 'Calcium Gluconate' }
+    );
+    expect(critical.status).toBe('incompatible');
+
+    const caution = checkPairwiseYSite(
+      { id: 'lasix', genericName: 'Furosemide' },
+      { id: 'vancocin', genericName: 'Vancomycin' }
+    );
+    expect(caution.status).toBe('caution');
+
+    const ok = checkPairwiseYSite(
+      { id: 'meronem', genericName: 'Meropenem' },
+      { id: 'acetaminophen', genericName: 'Paracetamol' }
+    );
+    expect(ok.status).toBe('compatible');
   });
 });

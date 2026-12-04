@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
-import { BookOpen, CheckCircle2, ExternalLink, FileCheck2, ShieldAlert } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { BookOpen, CheckCircle2, ExternalLink, FileCheck2, Grid3x3, ShieldAlert } from 'lucide-react';
 import type { FormularyDrug, UILang } from '../types/pharmacy';
+import { YSiteMatrixModal } from './YSiteMatrixModal';
 
 interface ReferencesViewProps {
   formulary: FormularyDrug[];
@@ -84,6 +85,7 @@ const CORE_REFERENCES: ClinicalReferenceItem[] = [
 
 export function ReferencesView({ formulary, lang }: ReferencesViewProps) {
   const isAr = lang === 'ar';
+  const [isMatrixOpen, setIsMatrixOpen] = useState(false);
   const referenceStats = useMemo(() => {
     const counts = new Map<string, number>();
     for (const d of formulary) {
@@ -113,10 +115,21 @@ export function ReferencesView({ formulary, lang }: ReferencesViewProps) {
           </div>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200">
-          <FileCheck2 className="w-3.5 h-3.5" />
-          <span>{formulary.length} Active Formulary Records</span>
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsMatrixOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs cursor-pointer"
+          >
+            <Grid3x3 className="w-3.5 h-3.5" />
+            <span>{isAr ? 'فاحص التوافق Y-Site' : 'Interactive Y-Site Matrix'}</span>
+          </button>
+
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200">
+            <FileCheck2 className="w-3.5 h-3.5" />
+            <span>{formulary.length} Active Formulary Records</span>
+          </span>
+        </div>
       </div>
 
       {/* Clinical Disclaimer */}
@@ -211,6 +224,14 @@ export function ReferencesView({ formulary, lang }: ReferencesViewProps) {
           ))}
         </div>
       </div>
+
+      <YSiteMatrixModal
+        isOpen={isMatrixOpen}
+        initialDrugs={[]}
+        formulary={formulary}
+        lang={lang}
+        onClose={() => setIsMatrixOpen(false)}
+      />
     </div>
   );
 }
