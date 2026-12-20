@@ -207,6 +207,13 @@ export function ThermalLabelsView({
             size: ${rollDimensions.widthMm} ${rollDimensions.heightMm};
             margin: 0 !important;
           }
+          html,
+          body {
+            width: ${rollDimensions.widthMm} !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
         }
       `}</style>
 

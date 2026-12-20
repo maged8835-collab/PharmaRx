@@ -189,23 +189,26 @@ html.dark .thermal-sticker-card * {
     top: 0 !important;
     left: 0 !important;
     width: var(--thermal-page-width, 50mm) !important;
+    box-sizing: border-box !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
   }
   .medication-label-card {
     width: var(--thermal-page-width, 50mm) !important;
-    height: calc(var(--thermal-page-height, 25mm) - 1mm) !important;
+    height: var(--thermal-page-height, 25mm) !important;
+    max-height: var(--thermal-page-height, 25mm) !important;
     box-sizing: border-box !important;
-    padding: 0.6mm 1.4mm !important;
+    padding: 1mm 2mm !important;
     margin: 0 !important;
-    line-height: 1.02 !important;
+    line-height: 1.05 !important;
     overflow: hidden !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     page-break-after: always !important;
     break-after: page !important;
-    border: 1pt solid #000000 !important;
+    border: 0.75pt solid #000000 !important;
+    outline: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #ffffff !important;
@@ -215,7 +218,7 @@ html.dark .thermal-sticker-card * {
     justify-content: space-between !important;
   }
   .medication-label-card:last-child {
-    page-break-after: auto !important;
-    break-after: auto !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 }
