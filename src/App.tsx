@@ -48,8 +48,8 @@ import {
 } from './utils/cloudSync';
 import {
   decodePatientAgeAndStatus,
+  getLocalTodayIso,
   hasActiveMedicationsOnDate,
-  isMedicationActiveOnDate,
   isPatientDischarged,
 } from './utils/patientLifecycle';
 import {
@@ -219,9 +219,8 @@ export default function App() {
 
   const [patient, setPatient] = useState<PatientInfo>(() => createEmptyPatient());
   const [patientRegimen, setPatientRegimen] = useState<RegimenItem[]>([]);
-  const [shiftDate, setShiftDate] = useState<string>(() =>
-    new Date().toISOString().slice(0, 10)
-  );
+  const [patientsBoardWard, setPatientsBoardWard] = useState<string>('All');
+  const [shiftDate, setShiftDate] = useState<string>(() => getLocalTodayIso());
   const [pumpInitialDrugName, setPumpInitialDrugName] = useState<string | null>(null);
   const autoSaveReadyRef = useRef(false);
 
@@ -387,9 +386,18 @@ export default function App() {
   );
 
   const allThermalStickers = useMemo(() => {
-    const activeForShift = computedPatientRegimen.filter((item) =>
-      isMedicationActiveOnDate(item, patient.baseDate, shiftDate)
-    );
+    const activeForShift = computedPatientRegimen.filter((item) => {
+      if (item.isStopped) {
+        const stoppedDay = (item.stoppedAt || '').trim().slice(0, 10);
+        return Boolean(stoppedDay && shiftDate < stoppedDay);
+      }
+      if (item.frequency === 'Stat') {
+        const baseDay = (patient.baseDate || '').trim().slice(0, 10);
+        return !baseDay || shiftDate === baseDay;
+      }
+      // Keep non-stopped recurring orders visible in the open patient sheet aligned with printable stickers
+      return true;
+    });
     return buildThermalStickers(
       activeForShift,
       { ...patient, baseDate: shiftDate },
@@ -422,7 +430,7 @@ export default function App() {
       ageValue: rec.age_value || '',
       ageUnit: rec.age_unit || 'years',
       renalImpairment: Boolean(rec.renal_impairment),
-      baseDate: rec.base_date,
+      baseDate: (rec.base_date || shiftDate).slice(0, 10),
       defaultStartTime: rec.default_start_time,
     });
     setPatientRegimen(Array.isArray(rec.regimen) ? rec.regimen : []);
@@ -447,12 +455,15 @@ export default function App() {
     );
   };
 
-  const handleBackToPatients = async () => {
+  const handleBackToPatients = async (wardFilter?: string) => {
     if (activePatientId && !isReadOnlyLock) {
       await updatePatientInCloud(activePatientId, patient, patientRegimen);
       await releasePatientLock(activePatientId);
     }
     autoSaveReadyRef.current = false;
+    if (wardFilter !== undefined) {
+      setPatientsBoardWard(wardFilter);
+    }
     setActivePatientId(null);
     setIsReadOnlyLock(false);
     setLockedByName('');
@@ -1138,6 +1149,8 @@ export default function App() {
                 patients={sharedPatients}
                 formulary={formulary}
                 shiftDate={shiftDate}
+                selectedWard={patientsBoardWard}
+                onSelectedWardChange={setPatientsBoardWard}
                 currentUserId={session.userId}
                 isAdmin={session.role === 'Admin'}
                 isLoading={isLoadingFormulary}

@@ -45,6 +45,8 @@ interface PatientsBoardProps {
   patients: SavedPatientRecord[];
   formulary: FormularyDrug[];
   shiftDate: string;
+  selectedWard?: string;
+  onSelectedWardChange?: (ward: string) => void;
   currentUserId?: string;
   isAdmin: boolean;
   isLoading: boolean;
@@ -81,6 +83,8 @@ export function PatientsBoard({
   patients,
   formulary,
   shiftDate,
+  selectedWard: controlledWard,
+  onSelectedWardChange,
   currentUserId,
   isAdmin,
   isLoading,
@@ -98,7 +102,12 @@ export function PatientsBoard({
 }: PatientsBoardProps) {
   const isAr = lang === 'ar';
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedWard, setSelectedWard] = useState('All');
+  const [internalWard, setInternalWard] = useState('All');
+  const selectedWard = controlledWard ?? internalWard;
+  const setSelectedWard = (ward: string) => {
+    setInternalWard(ward);
+    onSelectedWardChange?.(ward);
+  };
   const [boardSection, setBoardSection] = useState<'active' | 'batch' | 'stat' | 'discharged'>(
     'active'
   );
@@ -609,11 +618,28 @@ export function PatientsBoard({
                               {isAr ? 'استرجاع' : 'Restore'}
                             </button>
                           )}
-                          {(isAdmin || rec.user_id === currentUserId) && !lockedByOther && (
+                          {(isAdmin || rec.user_id === currentUserId) && !lockedByOther ? (
                             <button
                               onClick={() => setPendingDeletePatient(rec)}
                               className="p-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/70 cursor-pointer"
                               title={isAr ? 'حذف' : 'Delete'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled
+                              className="p-1.5 rounded-xl bg-slate-50 text-slate-300 border border-slate-200/50 cursor-not-allowed opacity-60"
+                              title={
+                                lockedByOther
+                                  ? isAr
+                                    ? 'لا يمكن الحذف — الملف قيد العمل بواسطة صيدلي آخر'
+                                    : 'Cannot delete — locked by another pharmacist'
+                                  : isAr
+                                    ? 'صلاحية الحذف لمنشئ الملف أو الأدمن فقط'
+                                    : 'Only the creator or Admin can delete this patient'
+                              }
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -776,11 +802,28 @@ export function PatientsBoard({
                     </button>
                   )}
 
-                  {(isAdmin || rec.user_id === currentUserId) && !lockedByOther && (
+                  {(isAdmin || rec.user_id === currentUserId) && !lockedByOther ? (
                     <button
                       onClick={() => setPendingDeletePatient(rec)}
                       className="p-2.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/70 cursor-pointer transition-colors"
                       title={isAr ? 'حذف ملف المريض' : 'Delete patient'}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="p-2.5 rounded-xl bg-slate-50 text-slate-300 border border-slate-200/50 cursor-not-allowed opacity-60"
+                      title={
+                        lockedByOther
+                          ? isAr
+                            ? 'لا يمكن الحذف — الملف قيد العمل بواسطة صيدلي آخر'
+                            : 'Cannot delete — locked by another pharmacist'
+                          : isAr
+                            ? 'صلاحية الحذف لمنشئ الملف أو الأدمن فقط'
+                            : 'Only the creator or Admin can delete this patient'
+                      }
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -859,7 +902,7 @@ export function PatientsBoard({
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                      {isAr ? 'القسم (Ward)' : 'Ward'}
+                      {isAr ? 'القسم (Department)' : 'Department'}
                     </label>
                     <select
                       value={newForm.ward || 'PICU'}

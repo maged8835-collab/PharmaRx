@@ -27,7 +27,7 @@ const ICU_PUMP_PRESETS: PumpPreset[] = [
   {
     id: 'norepi',
     name: 'Norepinephrine',
-    amount: 4,
+    amount: 1,
     amountUnit: 'mg',
     totalMl: 50,
     defaultRate: 0.1,
@@ -124,7 +124,7 @@ export function InfusionPumpModal({
 }: InfusionPumpModalProps) {
   const [selectedPresetId, setSelectedPresetId] = useState<string>('norepi');
   const [drugName, setDrugName] = useState<string>('Norepinephrine');
-  const [drugAmount, setDrugAmount] = useState<number>(4);
+  const [drugAmount, setDrugAmount] = useState<number>(1);
   const [amountUnit, setAmountUnit] = useState<'mg' | 'mcg' | 'Units'>('mg');
   const [syringeTotalMl, setSyringeTotalMl] = useState<number>(50);
   const [desiredRate, setDesiredRate] = useState<number>(0.1);
@@ -244,6 +244,62 @@ export function InfusionPumpModal({
               ))}
             </div>
           </div>
+
+          {/* Norepinephrine Pediatric / Adult Dilution Selector */}
+          {(selectedPresetId === 'norepi' ||
+            drugName.toLowerCase().includes('norepinephrine')) && (
+            <div className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-3 space-y-2">
+              <div className="text-[11px] font-extrabold text-amber-900 dark:text-amber-300">
+                Norepinephrine Dilution Standard
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  {
+                    label: 'Peds: 1 mg / 50 mL (20 mcg/mL)',
+                    amount: 1,
+                    totalMl: 50,
+                  },
+                  {
+                    label: 'Peds: 2 mg / 50 mL (40 mcg/mL)',
+                    amount: 2,
+                    totalMl: 50,
+                  },
+                  {
+                    label: `Rule of 6: ${(0.3 * (Number(patient.weightKg) || 10)).toFixed(2)} mg / 50 mL`,
+                    amount: Number((0.3 * (Number(patient.weightKg) || 10)).toFixed(2)),
+                    totalMl: 50,
+                  },
+                  {
+                    label: 'Adult: 4 mg / 50 mL (80 mcg/mL)',
+                    amount: 4,
+                    totalMl: 50,
+                  },
+                ].map((opt) => {
+                  const isActive =
+                    Math.abs(drugAmount - opt.amount) < 0.01 &&
+                    syringeTotalMl === opt.totalMl;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        setDrugAmount(opt.amount);
+                        setAmountUnit('mg');
+                        setSyringeTotalMl(opt.totalMl);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : 'bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Inputs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">

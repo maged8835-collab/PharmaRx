@@ -105,7 +105,7 @@ export const APPROVED_WARDS = [
   'PICU 2',
   'Isolation',
   'Intermediate',
-  'Ward',
+  'Department',
 ] as const;
 
 export const IV_ROUTE_OPTIONS = [

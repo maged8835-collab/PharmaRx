@@ -24,7 +24,7 @@ interface PatientIntakeBarProps {
   lastSavedAt: string | null;
   lang: UILang;
   onChange: (updated: PatientInfo) => void;
-  onBackToPatients: () => void;
+  onBackToPatients: (wardFilter?: string) => void;
   onOpenPumpCalc: () => void;
   onSaveToCloud: () => void;
 }
@@ -70,7 +70,7 @@ export function PatientIntakeBar({
             </span>
           </div>
           <button
-            onClick={onBackToPatients}
+            onClick={() => onBackToPatients()}
             className="px-3 py-1.5 rounded-xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-xs font-extrabold cursor-pointer"
           >
             العودة لقائمة المرضى
@@ -81,13 +81,29 @@ export function PatientIntakeBar({
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.04)] p-3.5 sm:px-5 sm:py-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-            <button
-              onClick={onBackToPatients}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-            >
-              <ArrowRight className={`w-3.5 h-3.5 ${!isAr ? 'rotate-180' : ''}`} />
-              <span>{isAr ? 'كل المرضى' : 'All Patients'}</span>
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => onBackToPatients(patient.ward || 'All')}
+                title={
+                  isAr
+                    ? `العودة إلى قسم ${patient.ward || 'كل المرضى'}`
+                    : `Back to ${patient.ward || 'All Patients'}`
+                }
+                className="px-2.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              >
+                <ArrowRight className={`w-3.5 h-3.5 ${!isAr ? 'rotate-180' : ''}`} />
+                <span>{patient.ward || (isAr ? 'كل المرضى' : 'All Patients')}</span>
+              </button>
+              {patient.ward && (
+                <button
+                  onClick={() => onBackToPatients('All')}
+                  title={isAr ? 'عرض جميع المرضى' : 'View All Patients'}
+                  className="px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                >
+                  {isAr ? 'كل المرضى' : 'All'}
+                </button>
+              )}
+            </div>
 
             <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
               <User className="w-4 h-4" />
@@ -101,9 +117,18 @@ export function PatientIntakeBar({
                 <span className="text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
                   MRN: {patient.mrn || '—'}
                 </span>
-                <span className="text-[11px] font-extrabold text-sky-700 bg-sky-50 border border-sky-200/80 px-2 py-0.5 rounded-md">
+                <button
+                  type="button"
+                  onClick={() => onBackToPatients(patient.ward || 'All')}
+                  title={
+                    isAr
+                      ? `العودة إلى مرضى قسم ${patient.ward || 'PICU'}`
+                      : `Jump to ${patient.ward || 'PICU'} patients`
+                  }
+                  className="text-[11px] font-extrabold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200/80 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                >
                   {patient.ward || 'PICU'}
-                </span>
+                </button>
                 {ageSummary && (
                   <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
                     {ageSummary}
@@ -235,7 +260,7 @@ export function PatientIntakeBar({
 
           <div className="lg:col-span-2">
             <label className="block text-[11px] font-bold text-slate-500 mb-1">
-              {isAr ? 'القسم (Ward)' : 'Ward / Unit'}
+              {isAr ? 'القسم (Department)' : 'Department'}
             </label>
             <select
               disabled={isReadOnly}

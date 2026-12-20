@@ -71,6 +71,17 @@ export function shiftIsoDate(isoDate: string, deltaDays: number): string {
 }
 
 /**
+ * Returns today's local calendar date as YYYY-MM-DD (avoids UTC drift late at night).
+ */
+export function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
  * Determines if a regimen order is active on `targetDate`.
  * Recurring orders (q4h-q24h) repeat automatically across future shifts until explicitly stopped.
  * STAT orders only apply on the patient's admission/order base date unless stopped.
@@ -80,16 +91,20 @@ export function isMedicationActiveOnDate(
   patientBaseDate: string,
   targetDate: string
 ): boolean {
+  const baseDay = (patientBaseDate || '').trim().slice(0, 10);
+  const targetDay = (targetDate || '').trim().slice(0, 10);
+
   if (item.frequency === 'Stat') {
-    return !item.isStopped && (!patientBaseDate || targetDate === patientBaseDate);
+    return !item.isStopped && (!baseDay || targetDay === baseDay);
   }
 
-  if (patientBaseDate && targetDate < patientBaseDate) {
+  if (baseDay && targetDay && targetDay < baseDay) {
     return false;
   }
 
   if (item.isStopped) {
-    return Boolean(item.stoppedAt && targetDate < item.stoppedAt);
+    const stoppedDay = (item.stoppedAt || '').trim().slice(0, 10);
+    return Boolean(stoppedDay && targetDay < stoppedDay);
   }
 
   return true;
