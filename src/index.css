@@ -195,12 +195,12 @@ html.dark .thermal-sticker-card * {
     background: #ffffff !important;
   }
   .medication-label-card {
-    width: var(--thermal-page-width, 50mm) !important;
+    width: calc(var(--thermal-page-width, 50mm) - 0.6mm) !important;
     height: var(--thermal-page-height, 25mm) !important;
     max-height: var(--thermal-page-height, 25mm) !important;
     box-sizing: border-box !important;
-    padding: 1mm 2mm !important;
-    margin: 0 !important;
+    padding: 0.8mm 2.2mm !important;
+    margin: 0 auto !important;
     line-height: 1.05 !important;
     overflow: hidden !important;
     page-break-inside: avoid !important;
@@ -216,6 +216,10 @@ html.dark .thermal-sticker-card * {
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
+  }
+  .medication-label-card.thermal-rotate-180 {
+    transform: rotate(180deg) !important;
+    transform-origin: center center !important;
   }
   .medication-label-card:last-child {
     page-break-after: avoid !important;

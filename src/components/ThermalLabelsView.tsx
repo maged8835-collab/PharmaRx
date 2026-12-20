@@ -67,6 +67,22 @@ export function ThermalLabelsView({
   const [shiftOnlyForAll, setShiftOnlyForAll] = useState<boolean>(true);
   const [singlePrintId, setSinglePrintId] = useState<string | null>(null);
   const [selectedStickerIds, setSelectedStickerIds] = useState<Set<string>>(new Set());
+  const [rotate180, setRotate180] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('pediasurgrx_label_rotate180');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pediasurgrx_label_rotate180', String(rotate180));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [rotate180]);
 
   useEffect(() => {
     setSelectedStickerIds(new Set());
@@ -338,6 +354,21 @@ export function ThermalLabelsView({
             </div>
 
             <button
+              type="button"
+              onClick={() => setRotate180((prev) => !prev)}
+              title={isAr ? 'قلب اتجاه الملصق 180 درجة عند الطباعة' : 'Flip label 180° when printing'}
+              className={`px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                rotate180
+                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {isAr
+                ? `↻ قلب 180°: ${rotate180 ? 'مفعّل' : 'إيقاف'}`
+                : `↻ Flip 180°: ${rotate180 ? 'ON' : 'OFF'}`}
+            </button>
+
+            <button
               onClick={handlePrintAll}
               disabled={scopedStickers.length === 0}
               className="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white shadow-sm flex items-center gap-2 cursor-pointer"
@@ -516,8 +547,8 @@ export function ThermalLabelsView({
                     </div>
 
                     <div
-                      className={`text-center font-semibold leading-tight truncate ${
-                        isCompact ? 'text-[9px]' : 'text-xs sm:text-sm'
+                      className={`text-center font-bold underline underline-offset-2 leading-tight truncate ${
+                        isCompact ? 'text-[10px]' : 'text-xs sm:text-sm'
                       }`}
                     >
                       {sticker.route} ({sticker.finalConcMgMl}{sticker.doseUnit}/ml)
@@ -556,11 +587,13 @@ export function ThermalLabelsView({
               return (
                 <div
                   key={`print-${sticker.stickerId}`}
-                  className="medication-label-card font-sans bg-white text-black"
+                  className={`medication-label-card font-sans bg-white text-black ${
+                    rotate180 ? 'thermal-rotate-180' : ''
+                  }`}
                 >
                   <div
                     className="flex items-center justify-between font-bold leading-none"
-                    style={{ fontSize: isCompact ? '6.2pt' : '8pt' }}
+                    style={{ fontSize: isCompact ? '8.5pt' : '10pt' }}
                   >
                     <span dir="auto" className="truncate max-w-[58%]">
                       {sticker.ward}
@@ -571,28 +604,28 @@ export function ThermalLabelsView({
                   <div
                     dir="rtl"
                     className="text-center font-bold leading-tight truncate"
-                    style={{ fontSize: isCompact ? '7pt' : '9.5pt' }}
+                    style={{ fontSize: isCompact ? '9.5pt' : '11.5pt' }}
                   >
                     {sticker.patientName}
                   </div>
 
                   <div
                     className="text-center font-extrabold leading-tight truncate"
-                    style={{ fontSize: isCompact ? '7.8pt' : '10.5pt' }}
+                    style={{ fontSize: isCompact ? '10.5pt' : '13pt' }}
                   >
                     {sticker.drugDisplayName} {sticker.finalVolumeMl}ml
                   </div>
 
                   <div
-                    className="text-center font-semibold leading-none truncate"
-                    style={{ fontSize: isCompact ? '6.2pt' : '8pt' }}
+                    className="text-center font-bold underline underline-offset-1 leading-tight truncate"
+                    style={{ fontSize: isCompact ? '9.5pt' : '11pt' }}
                   >
                     {sticker.route} ({sticker.finalConcMgMl}{sticker.doseUnit}/ml)
                   </div>
 
                   <div
                     className="flex items-center justify-between font-bold font-mono leading-none"
-                    style={{ fontSize: isCompact ? '6.2pt' : '8pt' }}
+                    style={{ fontSize: isCompact ? '8.2pt' : '9.5pt' }}
                   >
                     <span>{sticker.timeStr}</span>
                     <span>
