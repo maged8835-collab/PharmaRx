@@ -524,7 +524,7 @@ export function ThermalLabelsView({
                       <span dir="auto" className="truncate max-w-[58%]">
                         {sticker.ward}
                       </span>
-                      <span className="font-mono tabular-nums font-extrabold">
+                      <span className="font-mono tabular-nums font-extrabold text-[10.5px] pr-1.5">
                         {sticker.mrn}
                       </span>
                     </div>
@@ -598,7 +598,15 @@ export function ThermalLabelsView({
                     <span dir="auto" className="truncate max-w-[58%]">
                       {sticker.ward}
                     </span>
-                    <span className="font-mono font-extrabold">{sticker.mrn}</span>
+                    <span
+                      className="font-mono font-extrabold"
+                      style={{
+                        fontSize: isCompact ? '9.8pt' : '11.5pt',
+                        paddingRight: '1.5mm',
+                      }}
+                    >
+                      {sticker.mrn}
+                    </span>
                   </div>
 
                   <div
