@@ -716,21 +716,20 @@ export function PatientRegimenSheet({
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
                         {isAr ? 'طريقة الإعطاء' : 'Route'}
                       </label>
-                      <select
+                      <input
+                        type="text"
+                        list={`route-options-${item.regimenId}`}
                         disabled={isReadOnly}
                         value={item.route}
+                        placeholder={isAr ? 'اختر أو اكتب...' : 'Pick or type...'}
                         onChange={(e) => onUpdateItem(item.regimenId, 'route', e.target.value)}
-                        className="w-full p-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg disabled:opacity-60"
-                      >
+                        className="w-full p-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg outline-none focus:border-sky-500 disabled:opacity-60"
+                      />
+                      <datalist id={`route-options-${item.regimenId}`}>
                         {IV_ROUTE_OPTIONS.map((rt) => (
-                          <option key={rt} value={rt}>
-                            {rt}
-                          </option>
+                          <option key={rt} value={rt} />
                         ))}
-                        {!(IV_ROUTE_OPTIONS as readonly string[]).includes(item.route) && (
-                          <option value={item.route}>{item.route}</option>
-                        )}
-                      </select>
+                      </datalist>
                     </div>
 
                     <div>

@@ -91,10 +91,12 @@ export function ThermalLabelsView({
   useEffect(() => {
     if (activePatientId) {
       setSelectedPatientId(activePatientId);
-    } else if (!selectedPatientId && activePatients.length > 0) {
-      setSelectedPatientId(activePatients[0].id);
+    } else if (activePatients.length > 0) {
+      setSelectedPatientId((prev) => prev || activePatients[0].id);
     }
-  }, [activePatientId, activePatients, selectedPatientId]);
+    // Only reset when activePatientId changes, not when user picks another patient in the dropdown
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePatientId]);
 
   const rollDimensions = useMemo(() => {
     if (stickerSize === '50x25') return { widthMm: '50mm', heightMm: '25mm', compact: true };

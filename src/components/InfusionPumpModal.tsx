@@ -87,7 +87,7 @@ const ICU_PUMP_PRESETS: PumpPreset[] = [
   {
     id: 'midazolam',
     name: 'Midazolam',
-    amount: 50,
+    amount: 5,
     amountUnit: 'mg',
     totalMl: 50,
     defaultRate: 60,
@@ -277,6 +277,62 @@ export function InfusionPumpModal({
                 ].map((opt) => {
                   const isActive =
                     Math.abs(drugAmount - opt.amount) < 0.01 &&
+                    syringeTotalMl === opt.totalMl;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        setDrugAmount(opt.amount);
+                        setAmountUnit('mg');
+                        setSyringeTotalMl(opt.totalMl);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : 'bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Midazolam Pediatric / Adult Dilution Selector */}
+          {(selectedPresetId === 'midazolam' ||
+            drugName.toLowerCase().includes('midazolam')) && (
+            <div className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-3 space-y-2">
+              <div className="text-[11px] font-extrabold text-amber-900 dark:text-amber-300">
+                Midazolam Dilution Standard
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  {
+                    label: 'Peds: 5 mg / 50 mL (100 mcg/mL)',
+                    amount: 5,
+                    totalMl: 50,
+                  },
+                  {
+                    label: 'Peds: 15 mg / 50 mL (300 mcg/mL)',
+                    amount: 15,
+                    totalMl: 50,
+                  },
+                  {
+                    label: `Rule of 6: ${(1.5 * (Number(patient.weightKg) || 10)).toFixed(1)} mg / 50 mL`,
+                    amount: Number((1.5 * (Number(patient.weightKg) || 10)).toFixed(1)),
+                    totalMl: 50,
+                  },
+                  {
+                    label: 'Adult/Conc: 50 mg / 50 mL (1 mg/mL)',
+                    amount: 50,
+                    totalMl: 50,
+                  },
+                ].map((opt) => {
+                  const isActive =
+                    Math.abs(drugAmount - opt.amount) < 0.05 &&
                     syringeTotalMl === opt.totalMl;
                   return (
                     <button

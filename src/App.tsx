@@ -770,20 +770,54 @@ export default function App() {
       diluent: string;
       prepInstructions: string;
       stability: string;
+      doseUnit?: FormularyDrug['doseUnit'];
+      route?: string;
+      highAlert?: boolean;
+      doseMgPerKg?: number;
+      maxSingleMg?: number;
+      frequency?: FormularyDrug['presets'][number]['frequency'];
     }
   ) => {
     const existing = formulary.find((d) => d.id === drugId);
     if (!existing) return;
-    const updatedDrug = { ...existing, ...updates };
+    const nextPresets = existing.presets?.length
+      ? existing.presets.map((p, idx) =>
+          idx === 0
+            ? {
+                ...p,
+                ...(updates.doseMgPerKg !== undefined
+                  ? { doseMgPerKg: updates.doseMgPerKg }
+                  : {}),
+                ...(updates.maxSingleMg !== undefined
+                  ? { maxSingleMg: updates.maxSingleMg }
+                  : {}),
+                ...(updates.frequency !== undefined
+                  ? { frequency: updates.frequency }
+                  : {}),
+              }
+            : p
+        )
+      : existing.presets;
+    const updatedDrug: FormularyDrug = {
+      ...existing,
+      finalConcMgMl: updates.finalConcMgMl,
+      diluent: updates.diluent,
+      prepInstructions: updates.prepInstructions,
+      stability: updates.stability,
+      ...(updates.doseUnit ? { doseUnit: updates.doseUnit } : {}),
+      ...(updates.route ? { route: updates.route } : {}),
+      ...(updates.highAlert !== undefined ? { highAlert: updates.highAlert } : {}),
+      presets: nextPresets,
+    };
     setFormulary((prev) => prev.map((d) => (d.id === drugId ? updatedDrug : d)));
     const { ok, error } = await upsertMedicationToSupabase(updatedDrug);
     if (ok) {
       logActivity(
         session,
         'UPDATE_MEDICATION',
-        `تعديل التركيز القياسي لـ ${updatedDrug.genericName} إلى ${updatedDrug.finalConcMgMl} ${updatedDrug.doseUnit}/mL`
+        `تعديل بيانات ${updatedDrug.genericName} (${updatedDrug.finalConcMgMl} ${updatedDrug.doseUnit}/mL, ${updatedDrug.route})`
       );
-      showToast('تم حفظ تعديل التركيز القياسي على Supabase وتحديث جميع الحسابات.');
+      showToast('تم حفظ التعديلات القياسية على Supabase وتحديث جميع الحسابات.');
     } else {
       showToast(`تعذر الحفظ على Supabase: ${error}`);
     }

@@ -1,6 +1,13 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Download, Edit3, Globe, Loader2, Plus, Search, Trash2, Upload } from 'lucide-react';
-import type { DoseUnit, FormularyDrug, FrequencyKey, NewDrugFormState, UILang } from '../types/pharmacy';
+import {
+  IV_ROUTE_OPTIONS,
+  type DoseUnit,
+  type FormularyDrug,
+  type FrequencyKey,
+  type NewDrugFormState,
+  type UILang,
+} from '../types/pharmacy';
 import { FREQUENCY_CONFIG, VALID_DOSE_UNITS } from '../utils/calculations';
 import { searchRxNormIngredients, type RxNormIngredientMatch } from '../utils/rxnorm';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -18,6 +25,12 @@ interface PrepStandardsViewProps {
       diluent: string;
       prepInstructions: string;
       stability: string;
+      doseUnit?: DoseUnit;
+      route?: string;
+      highAlert?: boolean;
+      doseMgPerKg?: number;
+      maxSingleMg?: number;
+      frequency?: FrequencyKey;
     }
   ) => void;
   onDeleteDrug: (drugId: string) => void;
@@ -40,6 +53,12 @@ export function PrepStandardsView({
   const [pendingDeleteDrug, setPendingDeleteDrug] = useState<FormularyDrug | null>(null);
   const [editingDrugId, setEditingDrugId] = useState<string | null>(null);
   const [editConcValue, setEditConcValue] = useState('');
+  const [editDoseUnit, setEditDoseUnit] = useState<DoseUnit>('mg');
+  const [editDoseValue, setEditDoseValue] = useState('');
+  const [editMaxValue, setEditMaxValue] = useState('');
+  const [editFreqValue, setEditFreqValue] = useState<FrequencyKey>('q8h');
+  const [editRouteValue, setEditRouteValue] = useState('');
+  const [editHighAlert, setEditHighAlert] = useState(false);
   const [editDiluentValue, setEditDiluentValue] = useState('');
   const [editPrepValue, setEditPrepValue] = useState('');
   const [editStabilityValue, setEditStabilityValue] = useState('');
@@ -77,8 +96,15 @@ export function PrepStandardsView({
   };
 
   const startEditing = (drug: FormularyDrug) => {
+    const firstPreset = drug.presets?.[0];
     setEditingDrugId(drug.id);
     setEditConcValue(String(drug.finalConcMgMl));
+    setEditDoseUnit(drug.doseUnit || 'mg');
+    setEditDoseValue(String(firstPreset?.doseMgPerKg ?? 10));
+    setEditMaxValue(String(firstPreset?.maxSingleMg ?? 0));
+    setEditFreqValue((firstPreset?.frequency as FrequencyKey) || 'q8h');
+    setEditRouteValue(drug.route || 'IV Infusion');
+    setEditHighAlert(Boolean(drug.highAlert));
     setEditDiluentValue(drug.diluent);
     setEditPrepValue(drug.prepInstructions);
     setEditStabilityValue(drug.stability);
@@ -86,11 +112,19 @@ export function PrepStandardsView({
 
   const handleSaveEdit = (drugId: string) => {
     const parsedConc = Math.max(0.001, Number(editConcValue) || 1);
+    const parsedDose = Math.max(0, Number(editDoseValue) || 0);
+    const parsedMax = Math.max(0, Number(editMaxValue) || 0);
     onSaveDrugEdit(drugId, {
       finalConcMgMl: parsedConc,
       diluent: editDiluentValue,
       prepInstructions: editPrepValue,
       stability: editStabilityValue,
+      doseUnit: editDoseUnit,
+      route: editRouteValue.trim() || 'IV Infusion',
+      highAlert: editHighAlert,
+      doseMgPerKg: parsedDose,
+      maxSingleMg: parsedMax,
+      frequency: editFreqValue,
     });
     setEditingDrugId(null);
   };
@@ -333,18 +367,21 @@ export function PrepStandardsView({
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
                 Route
               </label>
-              <select
+              <input
+                type="text"
+                list="standards-new-route-options"
                 value={newDrugForm.route}
+                placeholder="Pick or type..."
                 onChange={(e) =>
                   onNewDrugFormChange({ ...newDrugForm, route: e.target.value })
                 }
-                className="w-full p-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg"
-              >
-                <option value="IV Shot">IV Shot</option>
-                <option value="IV Infusion">IV Infusion</option>
-                <option value="SC Shot">SC Shot</option>
-                <option value="PO / SL">PO / SL</option>
-              </select>
+                className="w-full p-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-lg outline-none focus:border-sky-500"
+              />
+              <datalist id="standards-new-route-options">
+                {IV_ROUTE_OPTIONS.map((rt) => (
+                  <option key={rt} value={rt} />
+                ))}
+              </datalist>
             </div>
           </div>
 
@@ -450,10 +487,10 @@ export function PrepStandardsView({
                     <div className="font-bold text-sm text-sky-950">
                       Editing: {drug.genericName}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-600">
-                          Final Conc ({drug.doseUnit}/mL)
+                          Final Conc ({editDoseUnit}/mL)
                         </label>
                         <input
                           type="number"
@@ -465,6 +502,82 @@ export function PrepStandardsView({
                       </div>
                       <div>
                         <label className="block text-[10px] font-bold text-slate-600">
+                          Dose ({editDoseUnit}/kg)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={editDoseValue}
+                          onChange={(e) => setEditDoseValue(e.target.value)}
+                          className="w-full p-1.5 text-xs font-bold font-mono bg-white border border-slate-300 rounded"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600">
+                          Unit
+                        </label>
+                        <select
+                          value={editDoseUnit}
+                          onChange={(e) => setEditDoseUnit(e.target.value as DoseUnit)}
+                          className="w-full p-1.5 text-xs font-bold bg-white border border-slate-300 rounded"
+                        >
+                          {VALID_DOSE_UNITS.map((u) => (
+                            <option key={u} value={u}>
+                              {u}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600">
+                          Max Single ({editDoseUnit})
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={editMaxValue}
+                          onChange={(e) => setEditMaxValue(e.target.value)}
+                          className="w-full p-1.5 text-xs font-bold font-mono bg-white border border-slate-300 rounded"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600">
+                          Frequency
+                        </label>
+                        <select
+                          value={editFreqValue}
+                          onChange={(e) => setEditFreqValue(e.target.value as FrequencyKey)}
+                          className="w-full p-1.5 text-xs font-bold bg-white border border-slate-300 rounded"
+                        >
+                          {Object.keys(FREQUENCY_CONFIG).map((k) => (
+                            <option key={k} value={k}>
+                              {k}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600">
+                          Route
+                        </label>
+                        <input
+                          type="text"
+                          list={`edit-route-${drug.id}`}
+                          value={editRouteValue}
+                          placeholder="Pick or type..."
+                          onChange={(e) => setEditRouteValue(e.target.value)}
+                          className="w-full p-1.5 text-xs font-bold bg-white border border-slate-300 rounded"
+                        />
+                        <datalist id={`edit-route-${drug.id}`}>
+                          {IV_ROUTE_OPTIONS.map((rt) => (
+                            <option key={rt} value={rt} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600">
                           Diluent
                         </label>
                         <input
@@ -474,6 +587,15 @@ export function PrepStandardsView({
                           className="w-full p-1.5 text-xs bg-white border border-slate-300 rounded"
                         />
                       </div>
+                      <label className="flex items-center gap-2 text-xs font-bold text-rose-700 pt-4 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={editHighAlert}
+                          onChange={(e) => setEditHighAlert(e.target.checked)}
+                          className="w-4 h-4 accent-rose-600"
+                        />
+                        HIGH-ALERT Medication
+                      </label>
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-600">

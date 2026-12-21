@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Globe, Loader2, Search, X } from 'lucide-react';
-import type { DoseUnit, FormularyDrug, FrequencyKey, NewDrugFormState, UILang } from '../types/pharmacy';
+import {
+  IV_ROUTE_OPTIONS,
+  type DoseUnit,
+  type FormularyDrug,
+  type FrequencyKey,
+  type NewDrugFormState,
+  type UILang,
+} from '../types/pharmacy';
 import { FREQUENCY_CONFIG, VALID_DOSE_UNITS } from '../utils/calculations';
 import { searchRxNormIngredients, type RxNormIngredientMatch } from '../utils/rxnorm';
 
@@ -302,16 +309,19 @@ export function QuickAddModal({
               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                 {isAr ? 'طريقة الإعطاء' : 'Route'}
               </label>
-              <select
+              <input
+                type="text"
+                list="quickadd-route-options"
                 value={newDrugForm.route}
+                placeholder={isAr ? 'اختر أو اكتب...' : 'Pick or type...'}
                 onChange={(e) => onChange({ ...newDrugForm, route: e.target.value })}
                 className="w-full p-2 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg outline-none focus:border-sky-500"
-              >
-                <option value="IV Shot">IV Shot</option>
-                <option value="IV Infusion">IV Infusion</option>
-                <option value="SC Shot">SC Shot</option>
-                <option value="PO / SL">PO / SL</option>
-              </select>
+              />
+              <datalist id="quickadd-route-options">
+                {IV_ROUTE_OPTIONS.map((rt) => (
+                  <option key={rt} value={rt} />
+                ))}
+              </datalist>
             </div>
           </div>
 
