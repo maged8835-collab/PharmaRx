@@ -144,7 +144,7 @@ export function InfusionPumpModal({
   const [syringeTotalMl, setSyringeTotalMl] = useState<number>(50);
   const [desiredRate, setDesiredRate] = useState<number>(0.1);
   const [rateUnit, setRateUnit] = useState<PumpRateUnit>('mcg/kg/min');
-  const [isRateLocked, setIsRateLocked] = useState<boolean>(true);
+  const [isRateLocked, setIsRateLocked] = useState<boolean>(false);
   const [manualRateMlHr, setManualRateMlHr] = useState<number>(() =>
     calculateSyringePumpRate({
       weightKg: patient.weightKg,
@@ -505,7 +505,7 @@ export function InfusionPumpModal({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                 Total Syringe Vol (mL)
               </label>
               <input
@@ -513,7 +513,16 @@ export function InfusionPumpModal({
                 step="1"
                 min="1"
                 value={syringeTotalMl}
-                onChange={(e) => setSyringeTotalMl(Number(e.target.value) || 50)}
+                onChange={(e) => {
+                  const newVol = Math.max(1, Number(e.target.value) || 1);
+                  const currentConcPerMl =
+                    syringeTotalMl > 0 ? drugAmount / syringeTotalMl : 0;
+                  setSyringeTotalMl(newVol);
+                  // Keep concentration fixed when volume changes so Rate (mL/hr) is NOT affected by volume
+                  if (currentConcPerMl > 0) {
+                    setDrugAmount(Number((currentConcPerMl * newVol).toFixed(3)));
+                  }
+                }}
                 className="w-full p-2 text-sm font-mono font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl outline-none focus:border-sky-500"
               />
             </div>
