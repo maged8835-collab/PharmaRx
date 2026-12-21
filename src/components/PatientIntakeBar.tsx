@@ -194,9 +194,9 @@ export function PatientIntakeBar({
 
             <button
               onClick={onOpenPumpCalc}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-sky-700 dark:hover:bg-sky-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
             >
-              <Gauge className="w-3.5 h-3.5 text-sky-400" />
+              <Gauge className="w-3.5 h-3.5 text-sky-300 dark:text-sky-100" />
               <span className="hidden sm:inline">Pump mL/hr</span>
             </button>
 

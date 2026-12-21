@@ -1336,7 +1336,10 @@ export default function App() {
           lang={lang}
           newDrugForm={newDrugForm}
           onChange={setNewDrugForm}
-          onClose={() => setIsQuickAddModalOpen(false)}
+          onClose={() => {
+            setIsQuickAddModalOpen(false);
+            setNewDrugForm(INITIAL_NEW_DRUG_FORM);
+          }}
           onSubmit={handleAddNewFormularyDrug}
         />
 

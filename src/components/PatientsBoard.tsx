@@ -445,15 +445,15 @@ export function PatientsBoard({
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
                       selectedWard === ward
                         ? 'bg-sky-600 text-white shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                   >
                     <span className="max-w-[120px] truncate">{ward}</span>
                     <span
                       className={`px-1 rounded-full text-[10px] font-mono ${
                         selectedWard === ward
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-200/80 text-slate-600'
+                          ? 'bg-white/25 text-white'
+                          : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-100'
                       }`}
                     >
                       {wardCounts[ward] ?? 0}

@@ -259,7 +259,7 @@ export function ThermalLabelsView({
               {(
                 [
                   { id: 'patient' as PrintScope, label: isAr ? 'مريض محدد' : 'Specific Patient' },
-                  { id: 'ward' as PrintScope, label: isAr ? 'قسم كامل' : 'Full Ward' },
+                  { id: 'ward' as PrintScope, label: isAr ? 'قسم كامل' : 'Full Department' },
                   {
                     id: 'all' as PrintScope,
                     label: isAr ? 'كل مرضى الوردية' : 'All Shift Patients',
@@ -516,7 +516,7 @@ export function ThermalLabelsView({
                   <div
                     onClick={() => toggleSelectSticker(sticker.stickerId)}
                     style={stickerDimensionStyle}
-                    className="border-2 border-black bg-white text-black font-sans px-2 py-1.5 shadow-2xs flex flex-col justify-between overflow-hidden cursor-pointer"
+                    className="thermal-sticker-card border-2 border-black bg-white text-black font-sans px-2 py-1.5 shadow-2xs flex flex-col justify-between overflow-hidden cursor-pointer"
                   >
                     <div
                       className={`flex items-center justify-between font-bold tracking-tight leading-none ${

@@ -94,7 +94,7 @@ export function BatchNeedsView({
             onChange={(e) => setWardFilter(e.target.value)}
             className="px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none"
           >
-            <option value="All">{isAr ? 'كل الأقسام' : 'All Wards'}</option>
+            <option value="All">{isAr ? 'كل الأقسام' : 'All Departments'}</option>
             {APPROVED_WARDS.map((w) => (
               <option key={w} value={w}>
                 {w}

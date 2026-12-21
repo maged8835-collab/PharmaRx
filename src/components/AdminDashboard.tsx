@@ -467,7 +467,7 @@ export function AdminDashboard({
               <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                 <tr>
                   <th className="py-3 px-4 font-bold">Patient</th>
-                  <th className="py-3 px-4 font-bold">MRN / Ward</th>
+                  <th className="py-3 px-4 font-bold">MRN / Department</th>
                   <th className="py-3 px-4 font-bold">Weight</th>
                   <th className="py-3 px-4 font-bold">Medications</th>
                   <th className="py-3 px-4 font-bold">Updated</th>
