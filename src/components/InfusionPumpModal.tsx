@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Activity, Clock, Droplets, Gauge, Printer, X } from 'lucide-react';
+import { Activity, AlertTriangle, Clock, Droplets, Gauge, Lock, Printer, Unlock, X } from 'lucide-react';
 import type { PatientInfo } from '../types/pharmacy';
 import { calculateSyringePumpRate, type PumpRateUnit } from '../utils/clinicalSafety';
 import { PrintPortal } from './PrintPortal';
@@ -116,6 +116,21 @@ const ICU_PUMP_PRESETS: PumpPreset[] = [
   },
 ];
 
+const PEDIATRIC_PUMP_RANGES: Record<
+  string,
+  { min: number; max: number; unit: PumpRateUnit; label: string }
+> = {
+  norepi: { min: 0.05, max: 2, unit: 'mcg/kg/min', label: 'Norepinephrine' },
+  epi: { min: 0.02, max: 1, unit: 'mcg/kg/min', label: 'Epinephrine' },
+  dopamine: { min: 2, max: 20, unit: 'mcg/kg/min', label: 'Dopamine' },
+  dobutamine: { min: 2, max: 20, unit: 'mcg/kg/min', label: 'Dobutamine' },
+  milrinone: { min: 0.25, max: 0.75, unit: 'mcg/kg/min', label: 'Milrinone' },
+  fentanyl: { min: 0.5, max: 5, unit: 'mcg/kg/hr', label: 'Fentanyl' },
+  midazolam: { min: 30, max: 360, unit: 'mcg/kg/hr', label: 'Midazolam' },
+  precedex: { min: 0.2, max: 1.5, unit: 'mcg/kg/hr', label: 'Dexmedetomidine' },
+  insulin: { min: 0.05, max: 0.2, unit: 'Units/kg/hr', label: 'Regular Insulin' },
+};
+
 export function InfusionPumpModal({
   isOpen,
   patient,
@@ -129,6 +144,26 @@ export function InfusionPumpModal({
   const [syringeTotalMl, setSyringeTotalMl] = useState<number>(50);
   const [desiredRate, setDesiredRate] = useState<number>(0.1);
   const [rateUnit, setRateUnit] = useState<PumpRateUnit>('mcg/kg/min');
+  const [isRateLocked, setIsRateLocked] = useState<boolean>(true);
+  const [manualRateMlHr, setManualRateMlHr] = useState<number>(() =>
+    calculateSyringePumpRate({
+      weightKg: patient.weightKg,
+      drugAmountInSyringe: 1,
+      drugAmountUnit: 'mg',
+      syringeTotalMl: 50,
+      desiredDoseRate: 0.1,
+      rateUnit: 'mcg/kg/min',
+    }).rateMlPerHr
+  );
+
+  const rotate180 = useMemo(() => {
+    try {
+      const saved = localStorage.getItem('pediasurgrx_label_rotate180');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !initialDrugName) return;
@@ -144,11 +179,20 @@ export function InfusionPumpModal({
       setSyringeTotalMl(matched.totalMl);
       setDesiredRate(matched.defaultRate);
       setRateUnit(matched.rateUnit);
+      const calc = calculateSyringePumpRate({
+        weightKg: patient.weightKg,
+        drugAmountInSyringe: matched.amount,
+        drugAmountUnit: matched.amountUnit,
+        syringeTotalMl: matched.totalMl,
+        desiredDoseRate: matched.defaultRate,
+        rateUnit: matched.rateUnit,
+      });
+      setManualRateMlHr(calc.rateMlPerHr);
     } else {
       setSelectedPresetId('custom');
       setDrugName(initialDrugName);
     }
-  }, [isOpen, initialDrugName]);
+  }, [isOpen, initialDrugName, patient.weightKg]);
 
   const activePreset = ICU_PUMP_PRESETS.find((p) => p.id === selectedPresetId);
 
@@ -160,6 +204,15 @@ export function InfusionPumpModal({
     setSyringeTotalMl(preset.totalMl);
     setDesiredRate(preset.defaultRate);
     setRateUnit(preset.rateUnit);
+    const calc = calculateSyringePumpRate({
+      weightKg: patient.weightKg,
+      drugAmountInSyringe: preset.amount,
+      drugAmountUnit: preset.amountUnit,
+      syringeTotalMl: preset.totalMl,
+      desiredDoseRate: preset.defaultRate,
+      rateUnit: preset.rateUnit,
+    });
+    setManualRateMlHr(calc.rateMlPerHr);
   };
 
   const result = useMemo(
@@ -174,6 +227,71 @@ export function InfusionPumpModal({
       }),
     [patient.weightKg, drugAmount, amountUnit, syringeTotalMl, desiredRate, rateUnit]
   );
+
+  // When rate is locked (default), mL/hr stays FIXED regardless of volume/amount changes
+  const displayRateMlHr = isRateLocked ? Math.max(0, manualRateMlHr) : result.rateMlPerHr;
+
+  const effectiveDoseRate = useMemo(() => {
+    if (!isRateLocked) return desiredRate;
+    const w = Math.max(0.3, Number(patient.weightKg) || 10);
+    const vol = Math.max(1, Number(syringeTotalMl) || 50);
+    const rate = Math.max(0, Number(manualRateMlHr) || 0);
+    if (rateUnit === 'Units/kg/hr') {
+      const unitsPerMl = amountUnit === 'Units' ? drugAmount / vol : 0;
+      return Number(((rate * unitsPerMl) / w).toFixed(3));
+    }
+    const mcgTotal = amountUnit === 'mg' ? drugAmount * 1000 : amountUnit === 'mcg' ? drugAmount : 0;
+    const mcgPerMl = mcgTotal / vol;
+    if (rateUnit === 'mcg/kg/min') return Number(((rate * mcgPerMl) / (w * 60)).toFixed(3));
+    if (rateUnit === 'mcg/kg/hr') return Number(((rate * mcgPerMl) / w).toFixed(2));
+    return Number(((rate * (mcgPerMl / 1000)) / w).toFixed(3));
+  }, [isRateLocked, desiredRate, patient.weightKg, syringeTotalMl, manualRateMlHr, rateUnit, amountUnit, drugAmount]);
+
+  const effectiveDurationHrs = useMemo(
+    () => (displayRateMlHr > 0 ? Number((syringeTotalMl / displayRateMlHr).toFixed(1)) : 0),
+    [displayRateMlHr, syringeTotalMl]
+  );
+  const effectiveDailyVolMl = useMemo(
+    () => Number((displayRateMlHr * 24).toFixed(1)),
+    [displayRateMlHr]
+  );
+
+  const safetyAlerts = useMemo(() => {
+    const alerts: { severity: 'critical' | 'warn'; text: string }[] = [];
+    if (displayRateMlHr > 0 && displayRateMlHr < 0.5) {
+      alerts.push({
+        severity: 'warn',
+        text: `معدل المضخة منخفض جداً (${displayRateMlHr} mL/hr < 0.5) — دقة المضخة ضعيفة للأطفال/حديثي الولادة، يُفضّل تخفيف التركيز.`,
+      });
+    }
+    if (displayRateMlHr > 20) {
+      alerts.push({
+        severity: 'warn',
+        text: `معدل المضخة مرتفع (${displayRateMlHr} mL/hr > 20) — راجع حجم السوائل أو تركيز المحلول للطفل.`,
+      });
+    }
+    const range = PEDIATRIC_PUMP_RANGES[selectedPresetId];
+    if (range && range.unit === rateUnit && effectiveDoseRate > 0) {
+      if (effectiveDoseRate < range.min) {
+        alerts.push({
+          severity: 'warn',
+          text: `الجرعة الفعلية (${effectiveDoseRate} ${rateUnit}) أقل من المدى العلاجي الموصى به للأطفال لـ ${range.label} (${range.min}–${range.max} ${range.unit}).`,
+        });
+      } else if (effectiveDoseRate > range.max) {
+        alerts.push({
+          severity: 'critical',
+          text: `تحذير علمي: الجرعة الفعلية (${effectiveDoseRate} ${rateUnit}) أعلى من الحد الأقصى الموصى به للأطفال لـ ${range.label} (${range.min}–${range.max} ${range.unit})!`,
+        });
+      }
+    }
+    return alerts;
+  }, [displayRateMlHr, effectiveDoseRate, selectedPresetId, rateUnit]);
+
+  const labelDateStr = useMemo(() => {
+    const iso = (patient.baseDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const [, m, d] = iso.split('-');
+    return d && m ? `${d}/${m}` : iso;
+  }, [patient.baseDate]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -427,99 +545,156 @@ export function InfusionPumpModal({
             </div>
           </div>
 
-          {/* Hero Output */}
+          {/* Hero Output + Fixed/Manual Rate Lock */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-gradient-to-br from-sky-600 to-sky-700 text-white rounded-2xl p-4 text-center shadow-md">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-sky-100 flex items-center justify-center gap-1">
-                <Activity className="w-3.5 h-3.5" />
-                <span>Pump Rate</span>
+            <div className="bg-gradient-to-br from-sky-600 to-sky-700 text-white rounded-2xl p-3.5 text-center shadow-md space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-sky-100">
+                <span className="flex items-center gap-1">
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>Pump Rate</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isRateLocked) {
+                      setManualRateMlHr(result.rateMlPerHr);
+                    }
+                    setIsRateLocked((prev) => !prev);
+                  }}
+                  title={isRateLocked ? 'الـ Rate ثابت لا يتغير مع الـ Volume — اضغط للتحويل للحساب التلقائي' : 'اضغط لتثبيت الـ Rate يدوياً'}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/20 hover:bg-white/30 text-[10px] font-bold cursor-pointer"
+                >
+                  {isRateLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                  <span>{isRateLocked ? 'ثابت' : 'تلقائي'}</span>
+                </button>
               </div>
-              <div className="text-3xl font-black font-mono tabular-nums mt-1">
-                {result.rateMlPerHr}
+              {isRateLocked ? (
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={manualRateMlHr}
+                  onChange={(e) => setManualRateMlHr(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full text-center text-2xl font-black font-mono tabular-nums bg-white/15 border border-white/40 rounded-xl py-1 text-white outline-none focus:bg-white/25"
+                />
+              ) : (
+                <div className="text-3xl font-black font-mono tabular-nums">
+                  {result.rateMlPerHr}
+                </div>
+              )}
+              <div className="text-[11px] font-extrabold text-sky-100">
+                mL / hr {isRateLocked ? `→ ${effectiveDoseRate} ${rateUnit}` : ''}
               </div>
-              <div className="text-xs font-extrabold text-sky-100">mL / hr</div>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center">
+            <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 text-center">
               <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center justify-center gap-1">
                 <Droplets className="w-3.5 h-3.5 text-indigo-600" />
                 <span>Syringe Conc.</span>
               </div>
-              <div className="text-xl font-black font-mono text-slate-900 tabular-nums mt-1">
+              <div className="text-xl font-black font-mono text-slate-900 dark:text-slate-100 tabular-nums mt-1">
                 {result.syringeConcPerMl}
               </div>
-              <div className="text-xs font-bold text-indigo-700">
+              <div className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
                 {result.concUnitLabel}
               </div>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center">
+            <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 text-center">
               <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center justify-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-amber-600" />
                 <span>Syringe Duration</span>
               </div>
-              <div className="text-xl font-black font-mono text-slate-900 tabular-nums mt-1">
-                {result.syringeDurationHrs} hrs
+              <div className="text-xl font-black font-mono text-slate-900 dark:text-slate-100 tabular-nums mt-1">
+                {effectiveDurationHrs} hrs
               </div>
               <div className="text-xs font-semibold text-slate-500 font-mono">
-                {result.dailyVolumeMl} mL / 24h
+                {effectiveDailyVolMl} mL / 24h
               </div>
             </div>
           </div>
 
-          {/* Dedicated Printable Pump Label Preview */}
+          {safetyAlerts.length > 0 && (
+            <div className="space-y-2" dir="rtl">
+              {safetyAlerts.map((alert, idx) => (
+                <div
+                  key={idx}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold flex items-start gap-2 ${
+                    alert.severity === 'critical'
+                      ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200'
+                      : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                  }`}
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{alert.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Dedicated Printable Label Preview — Matches Standard Thermal Label Format (No "INFUSION" badge) */}
           <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
             <style>{`
               @media print {
                 :root {
-                  --thermal-page-width: 60mm;
-                  --thermal-page-height: 40mm;
+                  --thermal-page-width: 50mm;
+                  --thermal-page-height: 25mm;
                 }
                 @page {
-                  size: 60mm 40mm;
+                  size: 50mm 25mm;
                   margin: 0 !important;
                 }
               }
             `}</style>
             <div className="flex flex-col items-start">
               <div
-                style={{ width: '60mm', height: '40mm' }}
-                className="border-2 border-black bg-white text-black font-sans px-3 py-2 flex flex-col justify-between overflow-hidden"
+                style={{ width: '50mm', height: '25mm' }}
+                className="thermal-sticker-card border-2 border-black bg-white text-black font-sans px-2 py-1.5 flex flex-col justify-between overflow-hidden"
               >
-                <div className="flex items-center justify-between text-xs font-bold leading-none">
-                  <span>{patient.ward || 'ICU'}</span>
-                  <span className="font-mono font-extrabold">{patient.mrn || '—'}</span>
+                <div className="flex items-center justify-between text-[9px] font-bold leading-none">
+                  <span className="truncate max-w-[55%]">{patient.ward || 'ICU'}</span>
+                  <span className="font-mono font-extrabold text-[10.5px] pr-1.5">
+                    {patient.mrn || '—'}
+                  </span>
                 </div>
-                <div dir="rtl" className="text-center font-bold text-sm leading-tight mt-1 truncate">
+                <div dir="rtl" className="text-center font-bold text-[10px] leading-tight truncate">
                   {patient.fullName || 'Patient Name'}
                 </div>
-                <div className="text-center font-extrabold text-sm leading-tight mt-0.5">
-                  <span className="inline-block border border-black px-1 text-[9px] mr-1">
-                    INFUSION
-                  </span>
-                  {drugName} — {result.rateMlPerHr} mL/hr
+                <div className="text-center font-extrabold text-[11px] leading-tight truncate">
+                  {drugName} {syringeTotalMl}ml
                 </div>
-                <div className="text-center font-semibold text-[11px] leading-tight">
-                  {drugAmount} {amountUnit} in {syringeTotalMl} mL ({result.syringeConcPerMl}{' '}
-                  {result.concUnitLabel})
+                <div className="text-center font-bold underline underline-offset-2 text-[9.5px] leading-tight truncate">
+                  {displayRateMlHr} mL/hr ({result.syringeConcPerMl} {result.concUnitLabel})
                 </div>
-                <div className="flex items-center justify-between text-[10px] font-bold pt-1 font-mono">
+                <div className="flex items-center justify-between text-[8.5px] font-bold font-mono leading-none">
+                  <span>{patient.defaultStartTime || '12:00'}</span>
                   <span>
-                    {desiredRate} {rateUnit}
+                    {effectiveDoseRate} {rateUnit}
                   </span>
-                  <span>{patient.weightKg} kg</span>
+                  <span>{labelDateStr}</span>
                 </div>
               </div>
             </div>
 
             <PrintPortal>
-              <div className="medication-label-card font-sans bg-white text-black">
+              <div
+                className={`medication-label-card font-sans bg-white text-black ${
+                  rotate180 ? 'thermal-rotate-180' : ''
+                }`}
+              >
                 <div
                   className="flex items-center justify-between font-bold leading-none"
-                  style={{ fontSize: '8pt' }}
+                  style={{ fontSize: '8.5pt' }}
                 >
-                  <span>{patient.ward || 'ICU'}</span>
-                  <span className="font-mono font-extrabold">{patient.mrn || '—'}</span>
+                  <span dir="auto" className="truncate max-w-[55%]">
+                    {patient.ward || 'ICU'}
+                  </span>
+                  <span
+                    className="font-mono font-extrabold"
+                    style={{ fontSize: '9.8pt', paddingRight: '1.5mm' }}
+                  >
+                    {patient.mrn || '—'}
+                  </span>
                 </div>
                 <div
                   dir="rtl"
@@ -529,32 +704,26 @@ export function InfusionPumpModal({
                   {patient.fullName || 'Patient Name'}
                 </div>
                 <div
-                  className="text-center font-extrabold leading-tight"
-                  style={{ fontSize: '9.5pt' }}
+                  className="text-center font-extrabold leading-tight truncate"
+                  style={{ fontSize: '10.5pt' }}
                 >
-                  <span
-                    className="inline-block border border-black px-1 mr-1 align-middle"
-                    style={{ fontSize: '6.5pt' }}
-                  >
-                    INFUSION
-                  </span>
-                  {drugName} — {result.rateMlPerHr} mL/hr
+                  {drugName} {syringeTotalMl}ml
                 </div>
                 <div
-                  className="text-center font-semibold leading-tight truncate"
-                  style={{ fontSize: '7.5pt' }}
+                  className="text-center font-bold underline underline-offset-1 leading-tight truncate"
+                  style={{ fontSize: '9pt' }}
                 >
-                  {drugAmount} {amountUnit} in {syringeTotalMl} mL ({result.syringeConcPerMl}{' '}
-                  {result.concUnitLabel})
+                  {displayRateMlHr} mL/hr ({result.syringeConcPerMl} {result.concUnitLabel})
                 </div>
                 <div
                   className="flex items-center justify-between font-bold font-mono leading-none"
-                  style={{ fontSize: '7.5pt' }}
+                  style={{ fontSize: '7.8pt' }}
                 >
+                  <span>{patient.defaultStartTime || '12:00'}</span>
                   <span>
-                    {desiredRate} {rateUnit}
+                    {effectiveDoseRate} {rateUnit}
                   </span>
-                  <span>{patient.weightKg} kg</span>
+                  <span>{labelDateStr}</span>
                 </div>
               </div>
             </PrintPortal>
